@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f5f7">
+  <meta name="color-scheme" content="light">
+  <title>קו משותף</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main id="login-view" class="login-view" hidden>
+    <div class="login-layout">
+      <section class="login-brand" aria-label="קו משותף">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>קו משותף</span></div>
+        <div><h1>תיבת WhatsApp<br>לכל הצוות</h1><p>ההודעות, הלקוחות והתגובות של הצוות במקום אחד.</p></div>
+        <div class="login-art" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      </section>
+      <section class="login-card" aria-labelledby="login-title">
+        <h2 id="login-title">כניסה לצוות</h2>
+        <p>השתמשו בחשבון שקיבלתם ממנהל המערכת.</p>
+        <form id="login-form">
+          <label for="login-user">שם משתמש</label>
+          <input id="login-user" name="username" autocomplete="username" dir="ltr" required maxlength="40" autocapitalize="none" spellcheck="false">
+          <label for="login-password">סיסמה</label>
+          <input id="login-password" name="password" type="password" dir="ltr" autocomplete="current-password" required maxlength="128">
+          <p id="login-error" class="error" role="alert" hidden></p>
+          <button id="login-submit" class="primary" type="submit">כניסה</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <main id="workspace" class="workspace" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>קו משותף</span></div>
+      <div class="top-actions">
+        <button id="demo-action" class="quiet demo-action" type="button" hidden>מצב הדגמה</button>
+        <button id="link-button" class="link-button" type="button" aria-haspopup="dialog"><span class="status-dot" aria-hidden="true"></span><span id="link-label">מתחבר</span></button>
+        <div class="session"><span id="user-avatar" class="avatar small" aria-hidden="true"></span><span id="user-name"></span></div>
+        <button id="logout" class="quiet logout" type="button">יציאה</button>
+      </div>
+    </header>
+
+    <div class="desk">
+      <aside class="inbox" aria-label="רשימת שיחות">
+        <div class="inbox-head">
+          <div class="inbox-title"><h1>שיחות</h1><span id="live-state" class="live-state" role="status"><span class="status-dot" aria-hidden="true"></span><span id="live-label">מתחבר</span></span></div>
+          <label class="search-field"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" aria-label="חיפוש שיחות" placeholder="חיפוש שיחה" autocomplete="off" maxlength="120"></label>
+        </div>
+        <div class="inbox-scroll">
+          <div id="chat-list" role="list"></div>
+          <p id="list-empty" class="list-empty" hidden></p>
+          <button id="more-chats" type="button" class="quiet more" hidden>עוד שיחות</button>
+        </div>
+      </aside>
+
+      <section id="empty-view" class="empty-view" aria-labelledby="empty-title">
+        <div class="empty-symbol" aria-hidden="true"><span class="brand-mark"></span></div>
+        <h2 id="empty-title">בחרו שיחה</h2>
+        <p id="empty-copy">בחרו שיחה מהרשימה כדי לקרוא הודעות ולהשיב.</p>
+        <button id="empty-connect" class="primary" type="button" hidden>פתיחת מסך החיבור</button>
+      </section>
+
+      <section id="conversation" class="conversation" aria-labelledby="active-name" hidden>
+        <header class="conversation-head">
+          <button id="back" class="quiet back-button" type="button" aria-label="חזרה לשיחות">→</button>
+          <span id="active-avatar" class="avatar" aria-hidden="true"></span>
+          <div class="active-title"><h2 id="active-name"></h2><p id="active-detail"></p></div>
+        </header>
+        <div id="timeline" class="timeline" aria-label="היסטוריית הודעות" tabindex="0">
+          <div class="timeline-width">
+            <button id="older" class="quiet older" type="button" hidden>טעינת הודעות קודמות</button>
+            <p id="timeline-empty" class="timeline-empty" hidden>אין הודעות בשיחה הזו.</p>
+            <ol id="message-list" class="messages" aria-label="הודעות"></ol>
+          </div>
+        </div>
+        <footer id="composer" class="composer">
+          <p id="compose-hint" class="compose-hint" hidden></p>
+          <p id="compose-error" class="error" role="alert" hidden></p>
+          <form id="compose-form" class="compose-form">
+            <textarea id="message-input" aria-label="הודעה" placeholder="כתבו תשובה…" maxlength="4096" rows="1" required dir="auto"></textarea>
+            <button id="send" class="primary send" type="submit"><span>שליחה</span><span aria-hidden="true">←</span></button>
+          </form>
+        </footer>
+      </section>
+    </div>
+    <div id="toast" class="toast" role="status" hidden></div>
+  </main>
+
+  <dialog id="link-dialog" aria-labelledby="link-title">
+    <div class="dialog-head"><div><h2 id="link-title">חיבור WhatsApp</h2><p id="dialog-link-label"></p></div><button class="quiet close" data-close type="button" aria-label="סגירה">×</button></div>
+    <div id="qr-content" class="qr-content" hidden>
+      <div class="qr-frame"><img id="qr-image" width="232" height="232" alt="קוד QR לחיבור"></div>
+      <p id="qr-guide"></p>
+    </div>
+    <p id="link-description" class="dialog-copy" role="status"></p>
+    <button id="demo-pair" class="primary" type="button" hidden>ביצוע חיבור מדומה</button>
+  </dialog>
+
+  <dialog id="demo-dialog" aria-labelledby="demo-title">
+    <div class="dialog-head"><div><h2 id="demo-title">הודעת בדיקה</h2><p>ההודעה תופיע בשיחה עם נועה לוי.</p></div><button class="quiet close" data-close type="button" aria-label="סגירה">×</button></div>
+    <form id="demo-form" class="demo-form">
+      <label for="demo-type">מקור ההודעה</label>
+      <select id="demo-type" name="type"><option value="incoming">לקוחה · הודעה נכנסת</option><option value="phone">טלפון · הודעה יוצאת</option></select>
+      <label for="demo-text">תוכן ההודעה</label>
+      <textarea id="demo-text" required rows="3" maxlength="4096" dir="auto"></textarea>
+      <p id="demo-error" class="error" role="alert" hidden></p>
+      <button id="demo-submit" class="primary" type="submit">הוספת הודעה</button>
+    </form>
+  </dialog>
+</body>
+</html>

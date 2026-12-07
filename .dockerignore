@@ -1,0 +1,10 @@
+**/node_modules
+dist
+.git
+.env*
+*.log
+*.webm
+*.mp4
+baileys_auth_info
+auth_info
+session

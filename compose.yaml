@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: team_inbox
+      POSTGRES_USER: team_inbox
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U team_inbox -d team_inbox]
+      interval: 4s
+      timeout: 3s
+      retries: 15
+
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 25s
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${HOST_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      HOST: 0.0.0.0
+      PORT: 3000
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
+      LINK_MODE: ${LINK_MODE:-whatsapp}
+      WA_SESSION_KEY: ${WA_SESSION_KEY:-}
+      PGHOST: db
+      PGDATABASE: team_inbox
+      PGUSER: team_inbox
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+
+volumes:
+  pgdata:

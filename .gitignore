@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+*.mp4
+*.webm
+*.pgdata
+baileys_auth_info/
+auth_info/
+session/
