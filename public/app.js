@@ -3,6 +3,7 @@ const state = {
   user: null, link: null, stream: null, chats: [], chatCursor: null, pages: 1, listVersion: 0,
   active: null, activeInfo: null, messages: [], older: null, olderLoaded: false, through: null,
   timelineVersion: 0, lastRead: null, reading: null, drafts: new Map(), shownSetup: false,
+  loadingOlder: null, historyWait: null,
 };
 
 const errors = {
@@ -11,6 +12,9 @@ const errors = {
   chat_not_found: 'השיחה אינה זמינה כרגע.', retry_unavailable: 'ההודעה כבר בטיפול או שאושר שנשלחה.',
   network_error: 'אין חיבור לשרת. נסו שוב כשהחיבור יחזור.', invalid_input: 'בדקו את הפרטים ונסו שוב.',
   request_conflict: 'בקשת השליחה השתנתה. ערכו את ההודעה ונסו שוב.',
+  history_offline: 'יש לחבר את WhatsApp כדי לבקש היסטוריה נוספת.',
+  history_anchor_unavailable: 'בקשה להיסטוריה קודמת זמינה לאחר שמתקבלת הודעה ראשונה בשיחה.',
+  history_provider_unavailable: 'הבקשה ל־WhatsApp נכשלה. פתחו את WhatsApp בטלפון ונסו שוב.',
 };
 
 const kindLabels = {
@@ -159,7 +163,7 @@ function schedule(inbox, link) {
   refreshTimer = setTimeout(() => {
     refreshTimer = undefined;
     const jobs = [];
-    if (refreshInbox && state.user) jobs.push(loadChats(), loadTimeline());
+    if (refreshInbox && state.user) jobs.push(loadChats(), loadTimeline(), checkHistoryWait());
     if (refreshLink && state.user) jobs.push(loadLink());
     refreshInbox = false;
     refreshLink = false;
@@ -185,6 +189,11 @@ async function loadLink() {
   $('link-label').textContent = phaseLabels[next.phase];
   $('demo-action').hidden = next.mode !== 'demo';
   $('demo-action').disabled = state.user.role !== 'admin';
+  const progress = next.history?.progress;
+  const historyStatus = next.phase !== 'connected' ? '' : next.history?.phase === 'receiving'
+    ? `מייבא היסטוריה מ־WhatsApp${typeof progress === 'number' ? ` · ${progress}%` : '…'}`
+    : next.history?.phase === 'waiting' ? 'ממתין להיסטוריה מ־WhatsApp' : '';
+  text('history-sync', historyStatus);
   $('empty-connect').hidden = !!next.linked;
   $('empty-title').textContent = next.linked ? 'בחרו שיחה' : 'חיבור תיבת השיחות';
   $('empty-copy').textContent = next.linked ? 'בחרו שיחה מהרשימה כדי לקרוא הודעות ולהשיב.'
@@ -195,6 +204,7 @@ async function loadLink() {
   }
   if (previous?.phase !== next.phase || previous?.qrVersion !== next.qrVersion) renderLinkDetails();
   renderCompose();
+  renderHistoryButton();
 }
 
 function renderLinkDetails() {
@@ -357,12 +367,15 @@ function chooseChat(chat) {
   state.through = null;
   state.lastRead = null;
   state.timelineVersion++;
+  state.loadingOlder = null;
+  stopHistoryWait();
   $('workspace').classList.toggle('has-chat', Boolean(id));
   $('empty-view').hidden = Boolean(id);
   $('conversation').hidden = !id;
   $('message-input').value = id ? draftFor(id).text : '';
   $('message-list').replaceChildren();
-  $('older').hidden = true;
+  renderHistoryButton();
+  text('history-note', '');
   $('timeline-empty').hidden = true;
   if (state.user) renderChatList();
   if (chat) {
@@ -418,22 +431,85 @@ function compareMessages(a, b) {
 
 $('older').addEventListener('click', async () => {
   const id = state.active;
-  const cursor = state.older;
-  if (!id || !cursor) return;
-  $('older').disabled = true;
+  const cursor = state.messages[0]?.id;
+  if (!id || !cursor || state.loadingOlder || state.historyWait) return;
+  const loading = { id };
+  state.loadingOlder = loading;
+  text('history-note', '');
+  renderHistoryButton();
   try {
     const page = await api(`/chats/${id}/messages?before=${cursor}`);
-    if (state.active !== id || state.older !== cursor) return;
+    if (state.active !== id || state.loadingOlder !== loading) return;
     if (page.chat.id !== id) { chooseChat(page.chat); return; }
-    const all = new Map(page.messages.map(message => [message.id, message]));
-    for (const message of state.messages) all.set(message.id, message);
-    state.messages = [...all.values()].sort(compareMessages);
-    state.olderLoaded = true;
-    state.older = page.next;
-    renderTimeline(false, true);
-  } catch (error) { toast(errorText(error)); }
-  finally { $('older').disabled = false; }
+    if (page.messages.length) { prependHistory(page); return; }
+    state.older = null;
+    if (state.link?.mode !== 'whatsapp') return;
+    if (state.link.phase !== 'connected') { text('history-note', errors.history_offline); return; }
+    const request = { id, cursor, checking: false, expired: false };
+    state.historyWait = request;
+    text('history-note', 'מבקש הודעות קודמות מ־WhatsApp…');
+    await api(`/chats/${id}/history`, {});
+    if (state.historyWait !== request) return;
+    request.timer = setTimeout(() => { request.expired = true; void checkHistoryWait(); }, 20_000);
+    void checkHistoryWait();
+  } catch (error) {
+    if (state.loadingOlder === loading) {
+      stopHistoryWait();
+      text('history-note', errorText(error));
+    }
+  } finally {
+    if (state.loadingOlder === loading) state.loadingOlder = null;
+    renderHistoryButton();
+  }
 });
+
+function renderHistoryButton() {
+  const available = Boolean(state.messages.length && state.link?.mode === 'whatsapp');
+  $('older').hidden = !state.active || !(state.older || available);
+  $('older').disabled = Boolean(state.loadingOlder || state.historyWait);
+  $('older').textContent = state.older ? 'הודעות קודמות' : 'בקשת היסטוריה מ־WhatsApp';
+}
+
+function prependHistory(page) {
+  const all = new Map(page.messages.map(message => [message.id, message]));
+  for (const message of state.messages) all.set(message.id, message);
+  state.messages = [...all.values()].sort(compareMessages);
+  state.olderLoaded = true;
+  state.older = page.next;
+  renderTimeline(false, true);
+  $('timeline').scrollTop = 0;
+}
+
+function stopHistoryWait() {
+  clearTimeout(state.historyWait?.timer);
+  state.historyWait = null;
+}
+
+async function checkHistoryWait() {
+  const request = state.historyWait;
+  if (!request || request.checking) return;
+  request.checking = true;
+  let result = 'ממתינים להיסטוריה מ־WhatsApp. אפשר לנסות שוב כשהטלפון זמין.';
+  try {
+    const page = await api(`/chats/${request.id}/messages?before=${request.cursor}`);
+    if (state.historyWait !== request) return;
+    if (page.chat.id !== request.id) { chooseChat(page.chat); return; }
+    if (page.messages.length) {
+      stopHistoryWait();
+      prependHistory(page);
+      text('history-note', 'הודעות קודמות נטענו.');
+    }
+  } catch (error) {
+    result = errorText(error);
+  } finally {
+    request.checking = false;
+    if (state.historyWait === request && request.expired) {
+      stopHistoryWait();
+      text('history-note', result);
+      renderHistoryButton();
+    }
+  }
+}
 
 function atBottom() {
   const area = $('timeline');
@@ -457,7 +533,7 @@ function renderTimeline(jump, keepAnchor = false) {
     fragment.append(renderMessage(message, when));
   }
   $('message-list').replaceChildren(fragment);
-  $('older').hidden = !state.older;
+  renderHistoryButton();
   $('timeline-empty').hidden = state.messages.length > 0;
   if (bottom) pane.scrollTop = pane.scrollHeight;
   else if (first) {

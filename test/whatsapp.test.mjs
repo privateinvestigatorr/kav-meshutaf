@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeProviderMessage } from '../dist/whatsapp.js';
+import { proto } from '@whiskeysockets/baileys';
+import { normalizeProviderMessage, whatsappHistoryOptions } from '../dist/whatsapp.js';
+
+test('the desktop profile requests and accepts the full-history chunks', () => {
+  assert.equal(whatsappHistoryOptions.browser[1], 'Desktop');
+  assert.equal(whatsappHistoryOptions.syncFullHistory, true);
+  assert.equal(whatsappHistoryOptions.shouldSyncHistoryMessage({ syncType: proto.HistorySync.HistorySyncType.FULL }), true);
+  assert.equal(whatsappHistoryOptions.shouldSyncHistoryMessage({ syncType: proto.HistorySync.HistorySyncType.ON_DEMAND }), true);
+});
 
 test('normalizes live WhatsApp messages, including a JID alias and group sender', () => {
   const entry = normalizeProviderMessage({
@@ -9,6 +17,7 @@ test('normalizes live WhatsApp messages, including a JID alias and group sender'
     pushName: 'נועה', messageTimestamp: 1_791_234_567,
   }, true);
   assert.equal(entry.chat.jid, '12025550100-1001@g.us');
+  assert.equal(entry.providerJid, '12025550100-1001@g.us');
   assert.equal(entry.sender.jid, '1234@lid');
   assert.equal(entry.sender.alternate, '12025550101@s.whatsapp.net');
   assert.equal(entry.body, 'שלום');

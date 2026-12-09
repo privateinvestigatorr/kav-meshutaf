@@ -111,6 +111,11 @@ export function makeApp(config: ServerConfig, { link, transport, outbox, events,
     const before = rowId.optional().parse(request.query.before);
     response.json(await messagePage(id, before, 50));
   });
+  api.post('/chats/:id/history', async (request, response) => {
+    if (!transport.requestHistory) throw new InboxError(404, 'not_found');
+    await transport.requestHistory(rowId.parse(request.params.id));
+    response.sendStatus(202);
+  });
   api.post('/chats/:id/messages', async (request, response) => {
     const id = rowId.parse(request.params.id);
     const body = sendBody.parse(request.body);

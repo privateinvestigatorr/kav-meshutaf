@@ -12,6 +12,7 @@ export interface ProviderMessage {
   chat: Identity;
   sender?: Identity;
   providerId: string;
+  providerJid?: string;
   outgoing: boolean;
   kind: string;
   body: string;
@@ -35,6 +36,7 @@ interface StoredMessage {
   id: string;
   chat_id: string;
   provider_id: string;
+  provider_jid: string | null;
   sender_id: string;
   outgoing: boolean;
   kind: string;
@@ -156,6 +158,7 @@ async function mergeMessageKeys(client: PoolClient, field: 'sender_id' | 'chat_i
       delivery = GREATEST(winner.delivery, duplicate.delivery),
       unread_eligible = winner.unread_eligible OR duplicate.unread_eligible,
       payload = COALESCE(winner.payload, duplicate.payload),
+      provider_jid = COALESCE(winner.provider_jid, duplicate.provider_jid),
       dispatch = CASE WHEN winner.actor_id IS NOT NULL AND duplicate.delivery > 0 THEN 'complete' ELSE winner.dispatch END
       FROM messages duplicate WHERE winner.id = $1 AND duplicate.id = $2`, [winner, duplicate]);
     await client.query('DELETE FROM messages WHERE id = $1', [duplicate]);
@@ -183,17 +186,18 @@ export async function ingest(batch: Batch) {
       if (!sender) throw new Error('Cannot store an outgoing message without an account');
       chat = (await canonicalChat(client, chat)) ?? chat;
       const result = await client.query<{ occurred_at: Date }>(`INSERT INTO messages
-        (chat_id, provider_id, sender_id, outgoing, kind, body, occurred_at, payload, delivery, unread_eligible)
+        (chat_id, provider_id, sender_id, outgoing, kind, body, occurred_at, payload, delivery, unread_eligible, provider_jid)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, GREATEST($9::smallint,
-          CASE WHEN $4 THEN COALESCE((SELECT delivery FROM wa_receipts WHERE chat_id = $1 AND provider_id = $2), 0) ELSE 0 END), $10)
+          CASE WHEN $4 THEN COALESCE((SELECT delivery FROM wa_receipts WHERE chat_id = $1 AND provider_id = $2), 0) ELSE 0 END), $10, $11)
         ON CONFLICT (chat_id, provider_id, outgoing, sender_id) DO UPDATE SET
           delivery = GREATEST(messages.delivery, EXCLUDED.delivery),
           unread_eligible = messages.unread_eligible OR EXCLUDED.unread_eligible,
           payload = COALESCE(EXCLUDED.payload, messages.payload),
+          provider_jid = COALESCE(messages.provider_jid, EXCLUDED.provider_jid),
           dispatch = CASE WHEN messages.actor_id IS NOT NULL AND EXCLUDED.delivery > 0 THEN 'complete' ELSE messages.dispatch END
         RETURNING occurred_at`,
         [chat, entry.providerId, sender, entry.outgoing, entry.kind, entry.body, entry.at,
-          entry.payload ?? null, entry.delivery, entry.unread]);
+          entry.payload ?? null, entry.delivery, entry.unread, entry.providerJid ?? null]);
       await touchChat(client, chat, result.rows[0]!.occurred_at);
     }
     for (const receipt of batch.receipts ?? []) {
@@ -212,6 +216,14 @@ export async function ingest(batch: Batch) {
 async function canonicalChat(client: Pick<PoolClient, 'query'>, chat: string) {
   return (await client.query<{ peer_id: string }>(`SELECT peer_id FROM chats WHERE peer_id = $1
     UNION ALL SELECT chat_id AS peer_id FROM chat_redirects WHERE old_id = $1`, [chat])).rows[0]?.peer_id;
+}
+
+export async function historyAnchor(chat: string) {
+  return (await pool.query<{ chat_id: string; jid: string; provider_id: string; outgoing: boolean; occurred_at: Date }>(`
+    SELECT m.chat_id, COALESCE(m.provider_jid, p.preferred_jid) AS jid, m.provider_id, m.outgoing, m.occurred_at
+    FROM messages m JOIN peers p ON p.id = m.chat_id
+    WHERE m.chat_id = COALESCE((SELECT chat_id FROM chat_redirects WHERE old_id = $1), $1::bigint) AND m.delivery > 0
+    ORDER BY m.occurred_at, m.id LIMIT 1`, [chat])).rows[0];
 }
 
 export async function listChats(userId: string, search: string, limit: number, before?: { at: string; id: string }) {

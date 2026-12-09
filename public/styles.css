@@ -93,6 +93,7 @@ h1, h2, p { margin: 0; }
 .avatar[data-tone="3"] { color: #7d5d31; background: #f4eddf; }
 .avatar.small { width: 28px; height: 28px; border-radius: 8px; font-size: .72rem; }
 .more, .older { display: block; margin: 8px auto; font-size: .84rem; border-color: var(--border); background: white; }
+.history-sync { color: var(--muted); font-size: .8rem; line-height: 1.45; }
 .list-empty { text-align: center; color: var(--muted); padding: 25px 12px; font-size: .9rem; }
 
 .empty-view, .conversation { grid-column: 2; grid-row: 1; min-height: 0; min-width: 0; }
@@ -107,6 +108,9 @@ h1, h2, p { margin: 0; }
 .active-title { min-width: 0; }
 .conversation h2 { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .active-title p { color: var(--muted); font-size: .77rem; margin-top: 2px; }
+.history-actions { margin-inline-start: auto; max-width: min(45%, 260px); display: grid; gap: 4px; justify-items: end; }
+.history-actions .older { margin: 0; }
+.history-actions p { color: var(--muted); font-size: .75rem; text-align: end; line-height: 1.35; }
 .back-button { display: none; font-size: 1.3rem; }
 .timeline { overflow: auto; overscroll-behavior: contain; }
 .timeline-width { max-width: 900px; margin-inline: auto; padding: 15px 23px 22px; }

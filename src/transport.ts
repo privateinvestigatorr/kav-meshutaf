@@ -4,18 +4,26 @@ import { claimOutgoing, finishOutgoing, type OutboxItem } from './inbox.js';
 
 export type Phase = 'connecting' | 'scan' | 'connected' | 'reconnecting' | 'blocked';
 export type LinkProblem = 'different_account' | 'link_rejected' | 'session_replaced';
+export type HistoryPhase = 'idle' | 'waiting' | 'receiving' | 'received';
 
 export class LinkStatus {
   phase: Phase = 'connecting';
   problem?: LinkProblem;
   qr?: string;
   private qrVersion = 0;
+  private history: { phase: HistoryPhase; progress: number | null } = { phase: 'idle', progress: null };
 
   constructor(readonly mode: 'whatsapp' | 'demo', private linked: boolean, private readonly change: () => void) {}
 
   get snapshot() {
     return { mode: this.mode, phase: this.phase, linked: this.linked,
-      problem: this.problem ?? null, qrVersion: this.qr ? this.qrVersion : null };
+      problem: this.problem ?? null, qrVersion: this.qr ? this.qrVersion : null, history: this.history };
+  }
+
+  historySync(phase: HistoryPhase, progress: number | null = null) {
+    if (this.history.phase === phase && this.history.progress === progress) return;
+    this.history = { phase, progress };
+    this.change();
   }
 
   update(phase: Phase, options: { qr?: string; problem?: LinkProblem; linked?: boolean } = {}) {
@@ -34,6 +42,7 @@ export interface Transport {
   isOnline(): boolean;
   nextId(): string;
   send(message: OutboxItem): Promise<Buffer | undefined>;
+  requestHistory?(chatId: string): Promise<void>;
 }
 
 export async function retryDatabase<T>(run: () => Promise<T>, signal: AbortSignal, log: Logger): Promise<T> {

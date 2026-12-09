@@ -28,7 +28,7 @@ test('PostgreSQL inbox and encrypted WhatsApp session', { skip: !testUrl }, asyn
   const pn = { jid: '12025550101@s.whatsapp.net', name: 'נועה', namePriority: 3 };
   const lid = { jid: '1234@lid' };
   const entry = { chat: pn, providerId: 'inbound-id', outgoing: false, kind: 'text', body: 'שלום',
-    at: new Date(), delivery: 2, unread: true };
+    providerJid: pn.jid, at: new Date(), delivery: 2, unread: true };
 
   await t.test('replays are idempotent, LID/phone identities merge, and unread is per user', async () => {
     assert.equal(await store.bindAccount(owner, 'whatsapp'), true);
@@ -49,6 +49,11 @@ test('PostgreSQL inbox and encrypted WhatsApp session', { skip: !testUrl }, asyn
     assert.equal(userA.chats[0].unread, 0);
     assert.equal(userB.chats[0].unread, 1);
     assert.equal((await store.messagePage(first.id, undefined, 50)).messages.length, 1);
+    const anchor = await store.historyAnchor(duplicate.id);
+    assert.equal(anchor.chat_id, first.id);
+    assert.equal(anchor.jid, pn.jid);
+    assert.equal(anchor.provider_id, entry.providerId);
+    assert.equal(anchor.occurred_at.getTime(), entry.at.getTime());
   });
 
   await t.test('parallel team sends, ambiguous dispatch, device echoes, and monotone delivery', async () => {

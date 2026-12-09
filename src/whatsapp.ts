@@ -2,11 +2,20 @@ import { makeWASocket, Browsers, DisconnectReason, WAMessageStatus, generateMess
   jidNormalizedUser, normalizeMessageContent, proto, type BaileysEventMap, type Chat, type Contact,
   type ConnectionState, type GroupMetadata, type WAMessage, type WAMessageKey, type WASocket } from '@whiskeysockets/baileys';
 import type { Logger } from 'pino';
-import { bindAccount, ingest, sentPayload, type Batch, type Identity, type OutboxItem, type ProviderMessage } from './inbox.js';
+import { InboxError, bindAccount, historyAnchor, ingest, sentPayload,
+  type Batch, type Identity, type OutboxItem, type ProviderMessage } from './inbox.js';
 import { clearAuth, openAuth } from './whatsapp-auth.js';
 import { LinkStatus, retryDatabase, type LinkProblem, type Transport } from './transport.js';
 
 const invalidText = /\0/g;
+const historyType = proto.HistorySync.HistorySyncType;
+
+export const whatsappHistoryOptions = {
+  browser: Browsers.macOS('Desktop'),
+  syncFullHistory: true,
+  // Baileys 7.1.1 defaults to dropping FULL chunks even with syncFullHistory enabled.
+  shouldSyncHistoryMessage: (_notification: proto.Message.IHistorySyncNotification) => true,
+};
 const contentKinds: Record<string, string> = {
   conversation: 'text', extendedTextMessage: 'text', imageMessage: 'image', videoMessage: 'video',
   ptvMessage: 'video', audioMessage: 'audio', documentMessage: 'document', stickerMessage: 'sticker',
@@ -72,7 +81,7 @@ export function normalizeProviderMessage(message: WAMessage, live: boolean): Pro
     content.contactMessage?.displayName ?? content.contactsArrayMessage?.displayName ?? content.locationMessage?.name ??
     content.pollCreationMessage?.name ?? content.pollCreationMessageV2?.name ?? content.pollCreationMessageV3?.name ??
     content.reactionMessage?.text ?? content.eventMessage?.name ?? '';
-  return { chat, sender, providerId: id, outgoing, kind: contentKinds[type] ?? 'other',
+  return { chat, sender, providerId: id, providerJid: chat.jid, outgoing, kind: contentKinds[type] ?? 'other',
     body: body.replace(invalidText, ''), at: timestamp(message.messageTimestamp) ?? new Date(),
     payload: message.message ? Buffer.from(proto.Message.encode(message.message).finish()) : undefined,
     delivery: Math.max(delivery(message.status), outgoing ? 1 : 2), unread: live && !outgoing };
@@ -99,6 +108,7 @@ export class WhatsAppTransport implements Transport {
   private timer?: NodeJS.Timeout;
   private retryCount = 0;
   private input = Promise.resolve();
+  private historyRequests = new Map<string, number>();
 
   constructor(private readonly key: Buffer, private readonly link: LinkStatus, private readonly changed: () => void,
     private readonly signal: AbortSignal, private readonly log: Logger, private readonly fatal: (error: unknown) => void) {}
@@ -113,6 +123,27 @@ export class WhatsAppTransport implements Transport {
     const result = await context.socket.sendMessage(item.jid, { text: item.body, linkPreview: null }, { messageId: item.provider_id });
     if (!result?.message || result.key.id !== item.provider_id) throw new Error('WhatsApp send returned no message');
     return Buffer.from(proto.Message.encode(result.message).finish());
+  }
+
+  async requestHistory(chatId: string) {
+    const context = this.context;
+    if (!context?.online || this.stopped) throw new InboxError(409, 'history_offline');
+    const anchor = await historyAnchor(chatId);
+    if (!anchor) throw new InboxError(409, 'history_anchor_unavailable');
+    if (this.context !== context || !context.online) throw new InboxError(409, 'history_offline');
+    const now = Date.now();
+    for (const [id, expires] of this.historyRequests) if (expires <= now) this.historyRequests.delete(id);
+    if (this.historyRequests.has(anchor.chat_id)) return;
+    const expires = now + 20_000;
+    this.historyRequests.set(anchor.chat_id, expires);
+    try {
+      await context.socket.fetchMessageHistory(50, {
+        remoteJid: anchor.jid, id: anchor.provider_id, fromMe: anchor.outgoing,
+      }, anchor.occurred_at.getTime());
+    } catch {
+      if (this.historyRequests.get(anchor.chat_id) === expires) this.historyRequests.delete(anchor.chat_id);
+      throw new InboxError(502, 'history_provider_unavailable');
+    }
   }
 
   async stop() {
@@ -137,8 +168,7 @@ export class WhatsAppTransport implements Transport {
       autoConnect: false,
       reconnect: false,
       auth: auth.state,
-      browser: Browsers.ubuntu('Chrome'),
-      syncFullHistory: true,
+      ...whatsappHistoryOptions,
       markOnlineOnConnect: false,
       emitOwnEvents: false,
       connectTimeoutMs: 20_000,
@@ -163,13 +193,24 @@ export class WhatsAppTransport implements Transport {
     socket.ev.on('connection.update', update => {
       if (this.context !== context || this.stopped) return;
       if (update.qr) this.link.update('scan', { qr: update.qr });
-      if (update.isNewLogin) this.link.update('connecting');
+      if (update.isNewLogin) {
+        this.link.historySync('waiting');
+        this.link.update('connecting');
+      }
       if (update.connection === 'open') void this.connected(context).catch(error => this.fail(error));
       if (update.connection === 'close') this.disconnected(context, connectionCode(update));
     });
     context.unlisten = socket.ev.process(events => {
       const batch = readEvents(events);
-      if (batch.peers?.length || batch.messages?.length || batch.receipts?.length) this.submit(context, batch);
+      const history = events['messaging-history.set'];
+      const status = events['messaging-history.status'];
+      if (history?.syncType === historyType.FULL) this.link.historySync('receiving', history.progress ?? null);
+      if (batch.peers?.length || batch.messages?.length || batch.receipts?.length || history) this.submit(context, batch, history);
+      if (status?.syncType === historyType.FULL) {
+        void this.input.then(() => {
+          if (this.context === context) this.link.historySync(status.status === 'complete' ? 'received' : 'waiting');
+        });
+      }
     });
     void socket.connect().catch(() => {
       if (this.context === context && !this.stopped) this.disconnected(context);
@@ -198,7 +239,7 @@ export class WhatsAppTransport implements Transport {
     }).catch(() => this.log.debug('The WhatsApp group list is temporarily unavailable'));
   }
 
-  private submit(context: SocketContext, batch: Batch) {
+  private submit(context: SocketContext, batch: Batch, history?: BaileysEventMap['messaging-history.set']) {
     this.input = this.input.then(async () => {
       if (!await this.verify(context)) return;
       // History sync can contain thousands of rows. Yield between transactions so team requests can run.
@@ -208,6 +249,13 @@ export class WhatsAppTransport implements Transport {
           const part = { [key]: items.slice(start, start + 100) } as Batch;
           await retryDatabase(() => ingest(part), this.signal, this.log);
           this.changed();
+        }
+      }
+      if (history) {
+        this.log.info({ type: history.syncType, progress: history.progress, messages: history.messages.length },
+          'Processed a WhatsApp history batch');
+        if (this.context === context && history.syncType === historyType.FULL && history.progress === 100) {
+          this.link.historySync('received');
         }
       }
     }).catch(error => this.fail(error));
@@ -232,6 +280,7 @@ export class WhatsAppTransport implements Transport {
   private async closeSocket(context: SocketContext) {
     if (this.context === context) this.context = undefined;
     context.online = false;
+    this.historyRequests.clear();
     await context.socket.destroy();
     context.unlisten();
     await context.saves;

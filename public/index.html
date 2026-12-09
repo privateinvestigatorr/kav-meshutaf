@@ -48,6 +48,7 @@
         <div class="inbox-head">
           <div class="inbox-title"><h1>שיחות</h1><span id="live-state" class="live-state" role="status"><span class="status-dot" aria-hidden="true"></span><span id="live-label">מתחבר</span></span></div>
           <label class="search-field"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" aria-label="חיפוש שיחות" placeholder="חיפוש שיחה" autocomplete="off" maxlength="120"></label>
+          <p id="history-sync" class="history-sync" role="status" hidden></p>
         </div>
         <div class="inbox-scroll">
           <div id="chat-list" role="list"></div>
@@ -68,10 +69,13 @@
           <button id="back" class="quiet back-button" type="button" aria-label="חזרה לשיחות">→</button>
           <span id="active-avatar" class="avatar" aria-hidden="true"></span>
           <div class="active-title"><h2 id="active-name"></h2><p id="active-detail"></p></div>
+          <div class="history-actions">
+            <button id="older" class="quiet older" type="button" hidden>הודעות קודמות</button>
+            <p id="history-note" role="status" hidden></p>
+          </div>
         </header>
         <div id="timeline" class="timeline" aria-label="היסטוריית הודעות" tabindex="0">
           <div class="timeline-width">
-            <button id="older" class="quiet older" type="button" hidden>טעינת הודעות קודמות</button>
             <p id="timeline-empty" class="timeline-empty" hidden>אין הודעות בשיחה הזו.</p>
             <ol id="message-list" class="messages" aria-label="הודעות"></ol>
           </div>
