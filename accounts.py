@@ -140,7 +140,10 @@ def main():
         run_async(save_user(args, password))
     except ValueError as error:
         parser.exit(1, f"{error}\n")
-    print(f"Saved {args.username}")
+    if args.command == "add":
+        print(f"Created panel user '{args.username}'.")
+    else:
+        print(f"Updated the password for '{args.username}'.")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-from neonize.events import HistorySyncEv, MessageEv, ReceiptEv
+from neonize.events import AppStateSyncCompleteEv, ConnectFailureEv, HistorySyncEv, MessageEv, ReceiptEv
+from neonize.proto.Neonize_pb2 import ConnectFailureReason
 
 from whatsapp import Link, WhatsAppTransport, to_jid
 
@@ -91,3 +92,38 @@ class WhatsAppTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(recipient.SerializeToString())
         self.assertEqual(recipient.Server, "lid")
         self.assertEqual((result, message.conversation), ("from-provider", "Plain text"))
+
+    async def test_group_sync_continues_if_contacts_are_unavailable(self):
+        self.link.update("connected")
+        self.client.contact = SimpleNamespace(get_all_contacts=Mock(side_effect=RuntimeError))
+        self.client.get_joined_groups = Mock(return_value=[
+            SimpleNamespace(JID=to_jid(GROUP), GroupName=SimpleNamespace(Name="Group")),
+        ])
+
+        with self.assertLogs("whatsapp", level="WARNING"):
+            await self.transport.save_contacts_and_groups(self.client)
+
+        self.inbox.save_peers.assert_awaited_once()
+        peers = self.inbox.save_peers.await_args.args[0]
+        self.assertEqual([(peer.jid, peer.name) for peer in peers], [(GROUP, "Group")])
+        self.assertTrue(self.inbox.save_peers.await_args.kwargs["as_chats"])
+
+    async def test_provider_rejection_shows_a_blocked_connection(self):
+        self.link.update("reconnecting")
+        self.client.stop = Mock()
+        error = ConnectFailureEv(Reason=ConnectFailureReason.GENERIC, Message="Link rejected")
+
+        await self.transport.handle_event(self.client, "event", error)
+
+        self.assertEqual(self.link.phase, "blocked")
+        self.assertEqual(self.link.problem, "link_rejected")
+        self.client.stop.assert_called_once()
+
+    async def test_directory_refreshes_after_whatsapp_imports_contacts(self):
+        self.link.update("connected")
+        self.transport.schedule_directory_sync = Mock()
+        event = AppStateSyncCompleteEv(Name="critical_unblock_low")
+
+        await self.transport.handle_event(self.client, "event", event)
+
+        self.transport.schedule_directory_sync.assert_called_once_with(self.client)

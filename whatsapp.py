@@ -9,8 +9,8 @@ from uuid import uuid4
 
 from neonize.client import NewClient
 from neonize.events import (
-    ClientOutdatedEv, ConnectedEv, DisconnectedEv, HistorySyncEv, LoggedOutEv, MessageEv, ReceiptEv,
-    StreamReplacedEv, TemporaryBanEv,
+    AppStateSyncCompleteEv, ClientOutdatedEv, ConnectedEv, ConnectFailureEv, DisconnectedEv,
+    HistorySyncEv, LoggedOutEv, MessageEv, ReceiptEv, StreamReplacedEv, TemporaryBanEv,
 )
 from neonize.proto.waCompanionReg.WAWebProtobufsCompanionReg_pb2 import DeviceProps
 from neonize.proto.waE2E.WAWebProtobufsE2E_pb2 import Message as WhatsAppMessage
@@ -20,6 +20,7 @@ from db import InboxError, retry_database
 from inbox import Message, Peer
 
 log = logging.getLogger(__name__)
+CONTACTS_APP_STATE = "critical_unblock_low"
 
 
 class Link:
@@ -104,12 +105,16 @@ MEDIA_TYPES = {
     "pollCreationMessageV3": "poll", "reactionMessage": "reaction", "eventMessage": "event",
 }
 
+MESSAGE_WRAPPERS = (
+    "deviceSentMessage", "ephemeralMessage", "viewOnceMessage", "viewOnceMessageV2",
+    "viewOnceMessageV2Extension", "documentWithCaptionMessage", "editedMessage",
+)
+
 
 def message_content(content):
     for _ in range(5):
         wrapper = next((
-            name for name in ("deviceSentMessage", "ephemeralMessage", "viewOnceMessage", "viewOnceMessageV2",
-                              "viewOnceMessageV2Extension", "documentWithCaptionMessage", "editedMessage")
+            name for name in MESSAGE_WRAPPERS
             if name in content.DESCRIPTOR.fields_by_name and content.HasField(name)
         ), None)
         if wrapper is None:
@@ -122,9 +127,12 @@ def message_content(content):
     for field, value in content.ListFields():
         if "Message" not in field.name or field.name in {"protocolMessage", "senderKeyDistributionMessage"}:
             continue
-        body = next((text for attr in ("caption", "displayName", "fileName", "name", "text")
-                     if isinstance(text := getattr(value, attr, None), str) and text), "")
-        return MEDIA_TYPES.get(field.name, "other"), body
+        kind = MEDIA_TYPES.get(field.name, "other")
+        for attribute in ("caption", "displayName", "fileName", "name", "text"):
+            body = getattr(value, attribute, None)
+            if isinstance(body, str) and body:
+                return kind, body
+        return kind, ""
     return None
 
 
@@ -160,10 +168,27 @@ def history_message(web_message, conversation):
         chat = Peer(jid, conversation.name, conversation.jid, conversation.name_priority)
     else:
         chat = conversation
-    sender = peer_from(key.participant or web_message.participant, name=web_message.pushName) if chat.kind == "group" else None
+    sender = None
+    if chat.kind == "group":
+        participant = key.participant or web_message.participant
+        sender = peer_from(participant, name=web_message.pushName)
     delivery = min(max(web_message.status - 1, 0), 3)
     return make_message(chat, key.ID, web_message.message, web_message.messageTimestamp,
                         key.fromMe, sender=sender, delivery=delivery)
+
+
+def read_contacts(client):
+    contacts = []
+    for contact in client.contact.get_all_contacts():
+        info = contact.Info
+        name = info.FullName or info.FirstName or info.PushName
+        contacts.append(peer_from(contact.JID, name=name, priority=3))
+    return contacts
+
+
+def read_groups(client):
+    return [peer_from(group.JID, name=group.GroupName.Name, priority=2)
+            for group in client.get_joined_groups()]
 
 
 class WhatsAppTransport:
@@ -213,7 +238,8 @@ class WhatsAppTransport:
                 loop.call_soon_threadsafe(self.events.put_nowait, (source, "event", event))
 
             for event_type in (ConnectedEv, DisconnectedEv, LoggedOutEv, StreamReplacedEv, ClientOutdatedEv,
-                               TemporaryBanEv, HistorySyncEv, MessageEv, ReceiptEv):
+                               TemporaryBanEv, ConnectFailureEv, HistorySyncEv, MessageEv, ReceiptEv,
+                               AppStateSyncCompleteEv):
                 client.event(event_type)(on_event)
 
             try:
@@ -257,12 +283,15 @@ class WhatsAppTransport:
             self.qr_timeout = asyncio.create_task(self.refresh_expired_qr(client))
         elif isinstance(event, ConnectedEv):
             await self.on_connected(client)
+        elif isinstance(event, AppStateSyncCompleteEv):
+            if event.Name == CONTACTS_APP_STATE and self.link.online:
+                self.schedule_directory_sync(client)
         elif isinstance(event, DisconnectedEv):
             self.link.update("reconnecting")
         elif isinstance(event, LoggedOutEv):
             self.link.update("reconnecting")
             await asyncio.to_thread(client.stop)
-        elif isinstance(event, (StreamReplacedEv, ClientOutdatedEv, TemporaryBanEv)):
+        elif isinstance(event, (StreamReplacedEv, ClientOutdatedEv, TemporaryBanEv, ConnectFailureEv)):
             problem = "session_replaced" if isinstance(event, StreamReplacedEv) else "link_rejected"
             self.link.update("blocked", problem=problem)
             await asyncio.to_thread(client.stop)
@@ -307,24 +336,23 @@ class WhatsAppTransport:
         if not self.link.linked and self.link.history["phase"] == "idle":
             self.link.history_progress("waiting")
         self.link.update("connected", linked=True)
+        self.schedule_directory_sync(client)
+
+    def schedule_directory_sync(self, client):
         if self.directory:
             self.directory.cancel()
         self.directory = asyncio.create_task(self.save_contacts_and_groups(client))
 
     async def save_contacts_and_groups(self, client):
-        try:
-            contacts = await asyncio.to_thread(client.contact.get_all_contacts)
-            groups = await asyncio.to_thread(client.get_joined_groups)
-            if self.stopping or client is not self.client or not self.link.online:
-                return
-            people = [peer_from(c.JID, name=c.Info.FullName or c.Info.FirstName or c.Info.PushName, priority=3)
-                      for c in contacts]
-            chats = [peer_from(g.JID, name=g.GroupName.Name, priority=2) for g in groups]
-            await retry_database(self.inbox.save_peers, [person for person in people if person])
-            await retry_database(self.inbox.save_peers, [chat for chat in chats if chat], as_chats=True)
-            self.changed()
-        except Exception as error:
-            log.warning("Contact or group sync unavailable: %s", type(error).__name__)
+        for name, load_peers, as_chats in (("contacts", read_contacts, False), ("groups", read_groups, True)):
+            try:
+                peers = await asyncio.to_thread(load_peers, client)
+                if self.stopping or client is not self.client or not self.link.online:
+                    return
+                await retry_database(self.inbox.save_peers, [peer for peer in peers if peer], as_chats=as_chats)
+                self.changed()
+            except Exception as error:
+                log.warning("Could not sync WhatsApp %s: %s", name, type(error).__name__)
 
     async def save_history(self, history):
         shows_progress = history.syncType in {history.INITIAL_BOOTSTRAP, history.RECENT, history.FULL}
@@ -346,7 +374,11 @@ class WhatsAppTransport:
             chat = peer_from(jid, other, conversation.displayName or conversation.name, 2)
             activity = whatsapp_time(conversation.conversationTimestamp or conversation.lastMsgTimestamp)
             await retry_database(self.inbox.save_peers, [chat], as_chats=True, activity_at=activity)
-            messages = [message for row in conversation.messages if (message := history_message(row.message, chat))]
+            messages = []
+            for row in conversation.messages:
+                message = history_message(row.message, chat)
+                if message is not None:
+                    messages.append(message)
             for start in range(0, len(messages), 100):
                 await retry_database(self.inbox.save_messages, messages[start:start + 100])
             self.changed()

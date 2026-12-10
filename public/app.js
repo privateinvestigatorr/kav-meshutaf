@@ -1,6 +1,6 @@
-const $ = id => document.getElementById(id);
+const getElementById = id => document.getElementById(id);
 const state = {
-  user: null, link: null, stream: null, chats: [], chatCursor: null, pages: 1, listVersion: 0,
+  user: null, link: null, linkVersion: 0, stream: null, chats: [], chatCursor: null, pages: 1, listVersion: 0,
   active: null, activeInfo: null, messages: [], older: null, olderLoaded: false, through: null,
   timelineVersion: 0, lastRead: null, reading: null, drafts: new Map(), shownSetup: false,
   loadingOlder: null, historyWait: null,
@@ -24,6 +24,16 @@ const kindLabels = {
 
 const phaseLabels = {
   connecting: 'מתחבר', scan: 'נדרשת סריקה', connected: 'WhatsApp מחובר', reconnecting: 'מתחבר מחדש', blocked: 'החיבור דורש טיפול',
+};
+
+const deliveryBadges = [
+  { symbol: 'בתור', label: 'ממתינה לשליחה', className: 'checks pending' },
+  { symbol: '✓', label: 'נשלחה', className: 'checks' },
+  { symbol: '✓✓', label: 'נמסרה', className: 'checks' },
+  { symbol: '✓✓', label: 'נקראה', className: 'checks read' },
+];
+const unconfirmedBadge = {
+  symbol: 'נדרש אישור', label: 'השליחה לא אושרה', className: 'checks pending',
 };
 
 let refreshTimer, searchTimer, toastTimer;
@@ -58,8 +68,9 @@ async function api(path, body) {
 function errorText(error) { return errors[error.message] || 'משהו השתבש. נסו שוב.'; }
 
 function text(id, value) {
-  $(id).textContent = value;
-  $(id).hidden = !value;
+  const target = getElementById(id);
+  target.textContent = value;
+  target.hidden = !value;
 }
 
 function toast(message) {
@@ -87,11 +98,11 @@ function showLogin(message = '') {
   state.drafts.clear();
   state.shownSetup = false;
   chooseChat(null);
-  $('link-dialog').close();
-  $('demo-dialog').close();
-  $('workspace').hidden = true;
-  $('login-view').hidden = false;
-  $('login-password').value = '';
+  getElementById('link-dialog').close();
+  getElementById('demo-dialog').close();
+  getElementById('workspace').hidden = true;
+  getElementById('login-view').hidden = false;
+  getElementById('login-password').value = '';
   text('login-error', message);
 }
 
@@ -100,13 +111,13 @@ function showWorkspace(user) {
   state.chats = [];
   state.chatCursor = null;
   state.pages = 1;
-  $('search').value = '';
-  $('chat-list').replaceChildren();
-  $('user-name').textContent = user.name;
-  setAvatar($('user-avatar'), user.name);
-  $('workspace').hidden = false;
-  $('login-view').hidden = true;
-  for (const id of ['empty-connect', 'demo-action', 'more-chats']) $(id).hidden = true;
+  getElementById('search').value = '';
+  getElementById('chat-list').replaceChildren();
+  getElementById('user-name').textContent = user.name;
+  setAvatar(getElementById('user-avatar'), user.name);
+  getElementById('workspace').hidden = false;
+  getElementById('login-view').hidden = true;
+  for (const id of ['empty-connect', 'demo-action', 'more-chats']) getElementById(id).hidden = true;
   text('toast', '');
   text('list-empty', '');
   chooseChat(null);
@@ -114,31 +125,36 @@ function showWorkspace(user) {
   schedule(true, true);
 }
 
-$('login-form').addEventListener('submit', async event => {
+getElementById('login-form').addEventListener('submit', async event => {
   event.preventDefault();
-  $('login-submit').disabled = true;
+  getElementById('login-submit').disabled = true;
   text('login-error', '');
   try {
-    const { user } = await api('/login', { username: $('login-user').value, password: $('login-password').value });
-    $('login-password').value = '';
+    const { user } = await api('/login', { username: getElementById('login-user').value, password: getElementById('login-password').value });
+    getElementById('login-password').value = '';
     showWorkspace(user);
   } catch (error) {
     text('login-error', errorText(error));
   } finally {
-    $('login-submit').disabled = false;
+    getElementById('login-submit').disabled = false;
   }
 });
 
-$('logout').addEventListener('click', async () => {
-  $('logout').disabled = true;
-  try { await api('/logout', {}); showLogin(); }
-  catch (error) { toast(errorText(error)); }
-  finally { $('logout').disabled = false; }
+getElementById('logout').addEventListener('click', async () => {
+  getElementById('logout').disabled = true;
+  try {
+    await api('/logout', {});
+    showLogin();
+  } catch (error) {
+    toast(errorText(error));
+  } finally {
+    getElementById('logout').disabled = false;
+  }
 });
 
 function setLive(live) {
-  $('live-state').dataset.live = String(live);
-  $('live-label').textContent = live ? 'עדכון חי' : 'מתחבר לעדכונים';
+  getElementById('live-state').dataset.live = String(live);
+  getElementById('live-label').textContent = live ? 'עדכון חי' : 'מתחבר לעדכונים';
 }
 
 function connectStream() {
@@ -146,7 +162,10 @@ function connectStream() {
   setLive(false);
   const stream = new EventSource('/api/events');
   state.stream = stream;
-  stream.addEventListener('ready', () => { setLive(true); schedule(true, true); });
+  stream.addEventListener('ready', () => {
+    setLive(true);
+    schedule(true, true);
+  });
   stream.addEventListener('inbox', () => schedule(true, false));
   stream.addEventListener('link', () => schedule(false, true));
   stream.onerror = () => {
@@ -175,28 +194,29 @@ function schedule(inbox, link) {
 }
 
 function showLink() {
-  if (!$('link-dialog').open) $('link-dialog').showModal();
+  if (!getElementById('link-dialog').open) getElementById('link-dialog').showModal();
   renderLinkDetails();
 }
 
 async function loadLink() {
   const user = state.user;
-  const previous = state.link;
+  const version = ++state.linkVersion;
   const next = await api('/link');
-  if (user !== state.user) return;
+  if (user !== state.user || version !== state.linkVersion) return;
+  const previous = state.link;
   state.link = next;
-  $('link-button').dataset.phase = next.phase;
-  $('link-label').textContent = phaseLabels[next.phase];
-  $('demo-action').hidden = next.mode !== 'demo';
-  $('demo-action').disabled = state.user.role !== 'admin';
+  getElementById('link-button').dataset.phase = next.phase;
+  getElementById('link-label').textContent = phaseLabels[next.phase];
+  getElementById('demo-action').hidden = next.mode !== 'demo';
+  getElementById('demo-action').disabled = state.user.role !== 'admin';
   const progress = next.history?.progress;
   const historyStatus = next.phase !== 'connected' ? '' : next.history?.phase === 'receiving'
     ? `מייבא היסטוריה מ־WhatsApp${typeof progress === 'number' ? ` · ${progress}%` : '…'}`
     : next.history?.phase === 'waiting' ? 'ממתין להיסטוריה מ־WhatsApp' : '';
   text('history-sync', historyStatus);
-  $('empty-connect').hidden = !!next.linked;
-  $('empty-title').textContent = next.linked ? 'בחרו שיחה' : 'חיבור תיבת השיחות';
-  $('empty-copy').textContent = next.linked ? 'בחרו שיחה מהרשימה כדי לקרוא הודעות ולהשיב.'
+  getElementById('empty-connect').hidden = !!next.linked;
+  getElementById('empty-title').textContent = next.linked ? 'בחרו שיחה' : 'חיבור תיבת השיחות';
+  getElementById('empty-copy').textContent = next.linked ? 'בחרו שיחה מהרשימה כדי לקרוא הודעות ולהשיב.'
     : 'חברו את מספר הבדיקה של הצוות כדי להתחיל לקבל הודעות.';
   if (!next.linked && next.phase === 'scan' && !state.shownSetup && state.user.role === 'admin') {
     state.shownSetup = true;
@@ -208,16 +228,16 @@ async function loadLink() {
 }
 
 function renderLinkDetails() {
-  if (!$('link-dialog').open || !state.user) return;
+  if (!getElementById('link-dialog').open || !state.user) return;
   const link = state.link;
   const admin = state.user.role === 'admin';
   const phase = link?.phase ?? 'connecting';
   const demo = link?.mode === 'demo';
-  $('link-title').textContent = demo ? 'חיבור במצב הדגמה' : 'חיבור WhatsApp';
-  $('dialog-link-label').textContent = phaseLabels[phase];
+  getElementById('link-title').textContent = demo ? 'חיבור במצב הדגמה' : 'חיבור WhatsApp';
+  getElementById('dialog-link-label').textContent = phaseLabels[phase];
   const qr = Boolean(admin && phase === 'scan' && link?.qrVersion !== null);
-  $('qr-content').hidden = !qr;
-  const image = $('qr-image');
+  getElementById('qr-content').hidden = !qr;
+  const image = getElementById('qr-image');
   if (qr && image.dataset.version !== String(link.qrVersion)) {
     image.dataset.version = String(link.qrVersion);
     image.src = `/api/link/qr?v=${link.qrVersion}`;
@@ -225,9 +245,9 @@ function renderLinkDetails() {
     image.removeAttribute('src');
     delete image.dataset.version;
   }
-  $('qr-guide').textContent = demo ? 'קוד QR להדגמת מסך החיבור.'
+  getElementById('qr-guide').textContent = demo ? 'קוד QR להדגמת מסך החיבור.'
     : 'בטלפון הבדיקה, פתחו את WhatsApp, עברו ל״מכשירים מקושרים״, בחרו ״קישור מכשיר״ וסרקו את הקוד.';
-  $('demo-pair').hidden = !demo || !qr;
+  getElementById('demo-pair').hidden = !demo || !qr;
   const status = {
     connecting: 'השרת פותח את החיבור. הקוד יופיע כאן אם תידרש סריקה.',
     reconnecting: 'השרת מנסה להתחבר מחדש. הודעות שנשמרו בתור ימתינו לחיבור.',
@@ -239,35 +259,35 @@ function renderLinkDetails() {
   text('link-description', status[phase]);
 }
 
-for (const id of ['link-button', 'empty-connect']) $(id).addEventListener('click', showLink);
+for (const id of ['link-button', 'empty-connect']) getElementById(id).addEventListener('click', showLink);
 for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
-$('qr-image').addEventListener('error', () => {
-  if ($('link-dialog').open && state.link?.phase === 'scan') text('link-description', 'ממתינים לקוד QR מעודכן.');
+getElementById('qr-image').addEventListener('error', () => {
+  if (getElementById('link-dialog').open && state.link?.phase === 'scan') text('link-description', 'ממתינים לקוד QR מעודכן.');
 });
-$('demo-pair').addEventListener('click', async () => {
-  $('demo-pair').disabled = true;
-  try { await api('/demo/pair', {}); $('link-dialog').close(); schedule(true, true); }
+getElementById('demo-pair').addEventListener('click', async () => {
+  getElementById('demo-pair').disabled = true;
+  try { await api('/demo/pair', {}); getElementById('link-dialog').close(); schedule(true, true); }
   catch (error) { text('link-description', errorText(error)); }
-  finally { $('demo-pair').disabled = false; }
+  finally { getElementById('demo-pair').disabled = false; }
 });
 
-$('demo-action').addEventListener('click', () => {
+getElementById('demo-action').addEventListener('click', () => {
   if (!state.link?.linked) return showLink();
-  $('demo-form').reset();
+  getElementById('demo-form').reset();
   text('demo-error', '');
-  $('demo-dialog').showModal();
+  getElementById('demo-dialog').showModal();
 });
-$('demo-form').addEventListener('submit', async event => {
+getElementById('demo-form').addEventListener('submit', async event => {
   event.preventDefault();
-  $('demo-submit').disabled = true;
+  getElementById('demo-submit').disabled = true;
   text('demo-error', '');
   try {
-    await api('/demo/message', { body: $('demo-text').value.trim(), outgoing: $('demo-type').value === 'phone' });
-    $('demo-dialog').close();
+    await api('/demo/message', { body: getElementById('demo-text').value.trim(), outgoing: getElementById('demo-type').value === 'phone' });
+    getElementById('demo-dialog').close();
   } catch (error) {
     text('demo-error', errorText(error));
   } finally {
-    $('demo-submit').disabled = false;
+    getElementById('demo-submit').disabled = false;
   }
 });
 
@@ -293,7 +313,7 @@ function dayTitle(when) {
 async function loadChats() {
   if (!state.user) return;
   const version = ++state.listVersion;
-  const query = $('search').value.trim();
+  const query = getElementById('search').value.trim();
   const chats = new Map();
   let cursor = null;
   for (let i = 0; i < state.pages; i++) {
@@ -337,20 +357,20 @@ function renderChatList() {
     row.append(button);
     return row;
   });
-  $('chat-list').replaceChildren(...rows);
-  if (focused) $('chat-list').querySelector(`[data-id="${focused}"]`)?.focus({ preventScroll: true });
-  const empty = $('search').value.trim() ? 'לא נמצאו שיחות מתאימות.' : 'שיחות חדשות יופיעו כאן.';
+  getElementById('chat-list').replaceChildren(...rows);
+  if (focused) getElementById('chat-list').querySelector(`[data-id="${focused}"]`)?.focus({ preventScroll: true });
+  const empty = getElementById('search').value.trim() ? 'לא נמצאו שיחות מתאימות.' : 'שיחות חדשות יופיעו כאן.';
   text('list-empty', state.chats.length ? '' : empty);
-  $('more-chats').hidden = !state.chatCursor;
+  getElementById('more-chats').hidden = !state.chatCursor;
 }
 
-$('search').addEventListener('input', () => {
+getElementById('search').addEventListener('input', () => {
   state.listVersion++;
   clearTimeout(searchTimer);
   state.pages = 1;
   searchTimer = setTimeout(() => void loadChats().catch(error => toast(errorText(error))), 170);
 });
-$('more-chats').addEventListener('click', () => {
+getElementById('more-chats').addEventListener('click', () => {
   if (!state.chatCursor) return;
   state.pages++;
   void loadChats().catch(error => toast(errorText(error)));
@@ -369,14 +389,14 @@ function chooseChat(chat) {
   state.timelineVersion++;
   state.loadingOlder = null;
   stopHistoryWait();
-  $('workspace').classList.toggle('has-chat', Boolean(id));
-  $('empty-view').hidden = Boolean(id);
-  $('conversation').hidden = !id;
-  $('message-input').value = id ? draftFor(id).text : '';
-  $('message-list').replaceChildren();
+  getElementById('workspace').classList.toggle('has-chat', Boolean(id));
+  getElementById('empty-view').hidden = Boolean(id);
+  getElementById('conversation').hidden = !id;
+  getElementById('message-input').value = id ? draftFor(id).text : '';
+  getElementById('message-list').replaceChildren();
   renderHistoryButton();
   text('history-note', '');
-  $('timeline-empty').hidden = true;
+  getElementById('timeline-empty').hidden = true;
   if (state.user) renderChatList();
   if (chat) {
     renderHeader(chat);
@@ -385,12 +405,12 @@ function chooseChat(chat) {
   }
 }
 
-$('back').addEventListener('click', () => chooseChat(null));
+getElementById('back').addEventListener('click', () => chooseChat(null));
 
 function renderHeader(chat) {
-  $('active-name').textContent = chat.name;
-  $('active-detail').textContent = chat.kind === 'group' ? 'קבוצת WhatsApp' : 'שיחה אישית';
-  setAvatar($('active-avatar'), chat.name, chat.kind === 'group');
+  getElementById('active-name').textContent = chat.name;
+  getElementById('active-detail').textContent = chat.kind === 'group' ? 'קבוצת WhatsApp' : 'שיחה אישית';
+  setAvatar(getElementById('active-avatar'), chat.name, chat.kind === 'group');
 }
 
 function validTimeline(id, version) { return state.active === id && state.timelineVersion === version; }
@@ -429,7 +449,7 @@ function compareMessages(a, b) {
   return a.id === b.id ? 0 : BigInt(a.id) < BigInt(b.id) ? -1 : 1;
 }
 
-$('older').addEventListener('click', async () => {
+getElementById('older').addEventListener('click', async () => {
   const id = state.active;
   const cursor = state.messages[0]?.id;
   if (!id || !cursor || state.loadingOlder || state.historyWait) return;
@@ -465,9 +485,9 @@ $('older').addEventListener('click', async () => {
 
 function renderHistoryButton() {
   const available = Boolean(state.messages.length && state.link?.mode === 'whatsapp');
-  $('older').hidden = !state.active || !(state.older || available);
-  $('older').disabled = Boolean(state.loadingOlder || state.historyWait);
-  $('older').textContent = state.older ? 'הודעות קודמות' : 'בקשת היסטוריה מ־WhatsApp';
+  getElementById('older').hidden = !state.active || !(state.older || available);
+  getElementById('older').disabled = Boolean(state.loadingOlder || state.historyWait);
+  getElementById('older').textContent = state.older ? 'הודעות קודמות' : 'בקשת היסטוריה מ־WhatsApp';
 }
 
 function prependHistory(page) {
@@ -477,7 +497,7 @@ function prependHistory(page) {
   state.olderLoaded = true;
   state.older = page.next;
   renderTimeline(false, true);
-  $('timeline').scrollTop = 0;
+  getElementById('timeline').scrollTop = 0;
 }
 
 function stopHistoryWait() {
@@ -512,15 +532,15 @@ async function checkHistoryWait() {
 }
 
 function atBottom() {
-  const area = $('timeline');
+  const area = getElementById('timeline');
   return area.scrollHeight - area.scrollTop - area.clientHeight < 44;
 }
 
 function renderTimeline(jump, keepAnchor = false) {
-  const pane = $('timeline');
+  const pane = getElementById('timeline');
   const bottom = !keepAnchor && (jump || atBottom());
   const top = pane.getBoundingClientRect().top;
-  const first = bottom ? null : [...$('message-list').children].find(node => node.dataset.id && node.getBoundingClientRect().bottom > top);
+  const first = bottom ? null : [...getElementById('message-list').children].find(node => node.dataset.id && node.getBoundingClientRect().bottom > top);
   const offset = first ? first.getBoundingClientRect().top - top : 0;
   const fragment = document.createDocumentFragment();
   let previousDay = '';
@@ -532,12 +552,12 @@ function renderTimeline(jump, keepAnchor = false) {
     }
     fragment.append(renderMessage(message, when));
   }
-  $('message-list').replaceChildren(fragment);
+  getElementById('message-list').replaceChildren(fragment);
   renderHistoryButton();
-  $('timeline-empty').hidden = state.messages.length > 0;
+  getElementById('timeline-empty').hidden = state.messages.length > 0;
   if (bottom) pane.scrollTop = pane.scrollHeight;
   else if (first) {
-    const next = $('message-list').querySelector(`[data-id="${first.dataset.id}"]`);
+    const next = getElementById('message-list').querySelector(`[data-id="${first.dataset.id}"]`);
     if (next) pane.scrollTop += next.getBoundingClientRect().top - top - offset;
   }
 }
@@ -559,11 +579,11 @@ function renderMessage(message, when) {
   time.dateTime = message.at;
   meta.append(time);
   if (message.outgoing) {
-    const sent = [[message.dispatch === 'uncertain' ? 'נדרש אישור' : 'בתור', message.dispatch === 'uncertain' ? 'השליחה לא אושרה' : 'ממתינה לשליחה'],
-      ['✓', 'נשלחה'], ['✓✓', 'נמסרה'], ['✓✓', 'נקראה']][message.delivery];
-    const status = element('span', `checks ${message.delivery === 3 ? 'read' : message.delivery === 0 ? 'pending' : ''}`, sent[0]);
-    status.title = sent[1];
-    status.setAttribute('aria-label', sent[1]);
+    const needsConfirmation = message.delivery === 0 && message.dispatch === 'uncertain';
+    const badge = needsConfirmation ? unconfirmedBadge : deliveryBadges[message.delivery];
+    const status = element('span', badge.className, badge.symbol);
+    status.title = badge.label;
+    status.setAttribute('aria-label', badge.label);
     meta.append(status);
     if (message.dispatch === 'uncertain' && message.actorId === state.user?.id) {
       const retry = element('button', 'retry', 'ניסיון חוזר');
@@ -598,7 +618,7 @@ async function maybeRead() {
   }
 }
 
-$('timeline').addEventListener('scroll', () => void maybeRead(), { passive: true });
+getElementById('timeline').addEventListener('scroll', () => void maybeRead(), { passive: true });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && state.user) { schedule(true, true); void maybeRead(); }
 });
@@ -612,32 +632,32 @@ function renderCompose() {
   if (!state.active) return;
   const draft = draftFor(state.active);
   const available = state.link?.linked && state.link.phase !== 'blocked';
-  $('message-input').disabled = !available;
-  $('send').disabled = !available || draft.busy || !draft.text.trim();
+  getElementById('message-input').disabled = !available;
+  getElementById('send').disabled = !available || draft.busy || !draft.text.trim();
   text('compose-error', draft.error);
   text('compose-hint', available && state.link.phase !== 'connected' ? 'WhatsApp מתנתק או מתחבר. ההודעה תמתין בתור.'
     : !available ? 'כדי לשלוח הודעות, יש להשלים את חיבור WhatsApp.' : '');
 }
 
-$('message-input').addEventListener('input', () => {
+getElementById('message-input').addEventListener('input', () => {
   if (!state.active) return;
   const draft = draftFor(state.active);
-  draft.text = $('message-input').value;
+  draft.text = getElementById('message-input').value;
   draft.error = '';
   renderCompose();
 });
 
-$('message-input').addEventListener('keydown', event => {
+getElementById('message-input').addEventListener('keydown', event => {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
-    if (!$('send').disabled) $('compose-form').requestSubmit();
+    if (!getElementById('send').disabled) getElementById('compose-form').requestSubmit();
   }
 });
 
-$('compose-form').addEventListener('submit', async event => {
+getElementById('compose-form').addEventListener('submit', async event => {
   event.preventDefault();
   const id = state.active;
-  if (!id || $('send').disabled) return;
+  if (!id || getElementById('send').disabled) return;
   const draft = draftFor(id);
   const body = draft.text.trim();
   if (!body || draft.busy) return;
@@ -649,7 +669,7 @@ $('compose-form').addEventListener('submit', async event => {
     await api(`/chats/${id}/messages`, draft.attempt);
     if (draft.text.trim() === body) {
       draft.text = '';
-      if (draft === state.drafts.get(state.active)) $('message-input').value = '';
+      if (draft === state.drafts.get(state.active)) getElementById('message-input').value = '';
     }
     draft.attempt = null;
     if (state.active === id) await loadTimeline(true).catch(error => toast(errorText(error)));
