@@ -1,30 +1,37 @@
 services:
+  # PostgreSQL שומר את השיחות, המשתמשים ותור השליחה.
   db:
     image: postgres:17-bookworm
     restart: unless-stopped
     environment:
+      # שם המסד והמשתמש קבועים. את הסיסמה מקבלים מקובץ הסביבה.
       POSTGRES_DB: team_inbox
       POSTGRES_USER: team_inbox
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+    # האפליקציה ממתינה עד שהמסד מוכן לחיבורים.
     healthcheck:
       test: [CMD-SHELL, pg_isready -U team_inbox -d team_inbox]
       interval: 4s
       timeout: 3s
       retries: 15
 
+  # האפליקציה מגישה את הפאנל וה־API מאותו קונטיינר.
   app:
     build: .
     init: true
     restart: unless-stopped
+    # נותנים לתהליך זמן לסיים עבודה ולסגור חיבורים.
     stop_grace_period: 25s
     depends_on:
       db:
         condition: service_healthy
     ports:
+      # הפורט פתוח במארח המקומי. בפריסה אפשר לשים לפניו מתווך HTTPS.
       - "127.0.0.1:${HOST_PORT:-3000}:3000"
     environment:
+      # מצב ההרצה והכתובת מגיעים מהסביבה עם ברירות מחדל לפיתוח.
       APP_ENV: ${APP_ENV:-${NODE_ENV:-development}}
       HOST: 0.0.0.0
       PORT: 3000
@@ -32,18 +39,22 @@ services:
       LINK_MODE: ${LINK_MODE:-whatsapp}
       WA_SESSION_DB: /data/whatsapp.sqlite3
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+      # שם השירות db משמש ככתובת PostgreSQL ברשת הפנימית של Compose.
       PGHOST: db
       PGDATABASE: team_inbox
       PGUSER: team_inbox
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
+      # שומרים את קובץ הקישור גם כשקונטיינר האפליקציה מוחלף.
       - whatsapp_session:/data
     healthcheck:
+      # הנתיב בודק שהאפליקציה מצליחה לבצע שאילתה למסד.
       test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:3000/healthz', timeout=3).close()"]
       interval: 15s
       timeout: 5s
       retries: 4
 
+# כל נפח שומר נתונים נפרדים מחוץ לקונטיינר.
 volumes:
   pgdata:
   whatsapp_session:

@@ -1,3 +1,4 @@
+/* צבעים, גופן ועיגול פינות שמשותפים למסכים. */
 :root {
   color-scheme: light;
   font-family: "Segoe UI", Arial, system-ui, sans-serif;
@@ -12,6 +13,7 @@
   --blue: #1d6494;
   --radius: 13px;
 }
+/* כללי בסיס לרכיבים, להסתרה ולהצגת המיקוד במקלדת. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; min-width: 290px; min-height: 100vh; color: var(--ink); background: var(--page); }
@@ -21,16 +23,19 @@ button:disabled { cursor: default; opacity: .58; }
 button, input, textarea, select { border-radius: 9px; }
 :focus-visible { outline: 2px solid #117a9d; outline-offset: 3px; }
 h1, h2, p { margin: 0; }
+/* עיצוב אחיד לפעולות מרכזיות, פעולות משניות והודעות שגיאה. */
 .primary { border: 1px solid transparent; color: white; background: var(--accent); padding: 10px 17px; font-weight: 650; min-height: 41px; }
 .primary:hover:not(:disabled) { background: var(--accent-dark); }
 .quiet { border: 1px solid transparent; color: var(--muted); background: transparent; padding: 7px 10px; }
 .quiet:hover:not(:disabled) { color: var(--ink); background: var(--page); }
 .error { color: #a12733; font-size: .88rem; line-height: 1.45; }
+/* סמל המותג נבנה משתי בועות ב־CSS. */
 .brand { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; white-space: nowrap; font-weight: 750; font-size: 1.22rem; }
 .brand-mark { position: relative; display: inline-block; flex: none; width: 35px; height: 35px; border-radius: 10px; background: var(--accent); }
 .brand-mark::before, .brand-mark::after { position: absolute; width: 12px; height: 9px; border: 1.6px solid white; border-radius: 3px; content: ''; }
 .brand-mark::before { top: 9px; right: 7px; border-bottom-right-radius: 0; }
 .brand-mark::after { bottom: 8px; left: 7px; border-bottom-left-radius: 0; background: var(--accent); }
+/* מסך הכניסה מסודר בשני חלקים, אזור מותג וטופס. */
 .login-view { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 26px; }
 .login-layout { width: min(850px, 100%); display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--border); border-radius: 22px; overflow: hidden; background: white; box-shadow: 0 18px 65px #26374617; }
 .login-brand { min-height: 448px; position: relative; overflow: hidden; background: #122c36; color: #f0f7f4; padding: 37px; display: flex; flex-direction: column; gap: 68px; }
@@ -38,9 +43,11 @@ h1, h2, p { margin: 0; }
 .login-brand .brand-mark, .login-brand .brand-mark::after { background: #22785c; }
 .login-brand h1 { font-size: clamp(2.1rem, 4vw, 3.25rem); line-height: 1.1; letter-spacing: -.045em; }
 .login-brand p { color: #c2d5d2; margin-top: 17px; line-height: 1.6; max-width: 245px; }
+/* עיטור בועות בתחתית אזור המותג, מאחורי התוכן. */
 .login-art { width: 240px; height: 230px; position: absolute; right: -38px; bottom: -136px; transform: rotate(-14deg); }
 .login-art i { display: block; height: 40px; width: 154px; margin: 7px; border: 1px solid #467268; border-radius: 10px; background: #204641; }
 .login-art i:nth-child(even) { margin-right: 35px; background: #183b3e; }
+/* ריווח ומידות של שדות הטופס במסך הכניסה ובהדגמה. */
 .login-card { padding: 55px 40px; align-self: center; }
 .login-card h2 { font-size: 1.7rem; }
 .login-card > p { color: var(--muted); margin: 7px 0 26px; line-height: 1.5; }
@@ -49,6 +56,7 @@ h1, h2, p { margin: 0; }
 .login-card input, .demo-form select, .demo-form textarea { width: 100%; min-height: 43px; border: 1px solid var(--border); background: #f8fafb; padding: 8px 12px; }
 .login-card .primary, .demo-form .primary { margin-top: 10px; }
 
+/* סביבת העבודה מחולקת לשורת כותרת ואזור עבודה בגובה שנותר. */
 .workspace { height: 100vh; height: 100dvh; display: grid; grid-template-rows: 64px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
 .topbar { background: white; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding-inline: 24px; gap: 12px; }
 .top-actions { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -57,6 +65,7 @@ h1, h2, p { margin: 0; }
 .demo-action { font-size: .8rem; color: #82571f; background: #f8eed9; white-space: nowrap; }
 .link-button { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; border: 1px solid var(--border); background: #f6f8fa; min-height: 34px; padding-inline: 10px; font-size: .83rem; font-weight: 650; }
 .link-button:hover { background: #eaf0f2; }
+/* צבעי תג החיבור נקבעים לפי המצב שקוד הדפדפן מעדכן. */
 .link-button[data-phase="connected"] { border-color: #cfe4d9; background: #edf6f1; color: #1d6350; }
 .link-button[data-phase="scan"] { border-color: #e8dabe; background: #fcf5e7; color: #77511f; }
 .link-button[data-phase="blocked"] { color: #a12733; }
@@ -64,18 +73,21 @@ h1, h2, p { margin: 0; }
 [data-phase="connected"] .status-dot, .live-state[data-live="true"] .status-dot { background: #1e8563; }
 [data-phase="scan"] .status-dot, [data-phase="reconnecting"] .status-dot { background: #bc811c; }
 [data-phase="blocked"] .status-dot { background: #b63242; }
+/* במסך רחב מקצים עמודה לרשימת השיחות ואת השאר לשיחה הפתוחה. */
 .desk { display: grid; grid-template-columns: 318px minmax(0, 1fr); overflow: hidden; }
 .inbox { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; min-height: 0; border-inline-end: 1px solid var(--border); background: white; }
 .inbox-head { display: grid; gap: 15px; padding: 20px 18px 15px; border-bottom: 1px solid #edf1f3; }
 .inbox-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .inbox-title h1 { font-size: 1.42rem; line-height: 1.2; }
 .live-state { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: .765rem; white-space: nowrap; }
+/* שדה חיפוש עם מסגרת שמודגשת כשנכנסים אליו. */
 .search-field { display: flex; gap: 9px; align-items: center; padding-inline: 11px; background: #f2f5f7; border: 1px solid #e6ebee; border-radius: 9px; }
 .search-field:focus-within { border-color: #6f9b9f; }
 .search-field input { width: 100%; min-width: 0; min-height: 37px; background: transparent; border: none; outline: none; padding: 0; font-size: .9rem; }
 .search-field input::placeholder, .compose-form textarea::placeholder { color: #617585; }
 .search-icon { width: 12px; height: 12px; border: 1.5px solid #687a86; border-radius: 50%; position: relative; flex: none; }
 .search-icon::after { content: ''; position: absolute; width: 5px; height: 1.5px; border-radius: 1px; background: #687a86; transform: rotate(-45deg); bottom: -2px; left: -3px; }
+/* רשימת השיחות גוללת בנפרד. כל שורה מחלקת מקום לסמל, לטקסט ולמונה. */
 .inbox-scroll { overflow: auto; padding: 7px 8px; }
 .chat-row { width: 100%; text-align: start; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; border: 1px solid transparent; min-height: 72px; padding: 9px; background: transparent; }
 .chat-row:hover { background: #f5f8fa; }
@@ -87,6 +99,7 @@ h1, h2, p { margin: 0; }
 .chat-preview, .chat-time { font-size: .79rem; color: var(--muted); }
 .chat-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .count { min-width: 19px; height: 19px; padding: 1px 4px 0; border-radius: 50px; background: var(--accent); color: white; text-align: center; font-size: .69rem; font-weight: 750; }
+/* צבע סמל השיחה מגיע מהערך שנקבע בקוד הדפדפן. */
 .avatar { width: 39px; height: 39px; display: grid; place-items: center; border-radius: 12px; background: #e6eef8; color: #305b80; font-size: .84rem; font-weight: 750; flex: none; }
 .avatar[data-tone="1"] { color: #306055; background: #e0efe8; }
 .avatar[data-tone="2"] { color: #6a4a7c; background: #eee8f6; }
@@ -96,6 +109,7 @@ h1, h2, p { margin: 0; }
 .history-sync { color: var(--muted); font-size: .8rem; line-height: 1.45; }
 .list-empty { text-align: center; color: var(--muted); padding: 25px 12px; font-size: .9rem; }
 
+/* המסך הריק והשיחה חולקים את אותו מקום ומוצגים לסירוגין. */
 .empty-view, .conversation { grid-column: 2; grid-row: 1; min-height: 0; min-width: 0; }
 .empty-view { display: flex; align-items: center; justify-content: center; flex-direction: column; padding: 35px; gap: 13px; text-align: center; }
 .empty-view h2 { font-size: 1.65rem; }
@@ -103,6 +117,7 @@ h1, h2, p { margin: 0; }
 .empty-view .primary { margin-top: 8px; }
 .empty-symbol { width: 76px; height: 76px; display: grid; place-items: center; border-radius: 22px; background: var(--accent-light); border: 1px solid #d0e5d9; margin-bottom: 4px; }
 .empty-symbol .brand-mark { transform: scale(1.2); }
+/* מחלקים שיחה לכותרת, הודעות גוללות ואזור כתיבה. */
 .conversation { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 .conversation-head { display: flex; align-items: center; min-height: 69px; gap: 12px; background: #fff; border-bottom: 1px solid var(--border); padding: 10px 21px; }
 .active-title { min-width: 0; }
@@ -112,11 +127,13 @@ h1, h2, p { margin: 0; }
 .history-actions .older { margin: 0; }
 .history-actions p { color: var(--muted); font-size: .75rem; text-align: end; line-height: 1.35; }
 .back-button { display: none; font-size: 1.3rem; }
+/* מגבילים את הרוחב לקריאה נוחה וגוללים רק בתוך רשימת ההודעות. */
 .timeline { overflow: auto; overscroll-behavior: contain; }
 .timeline-width { max-width: 900px; margin-inline: auto; padding: 15px 23px 22px; }
 .timeline-empty { color: var(--muted); margin-top: 32px; text-align: center; }
 .messages { padding: 0; margin: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; }
 .date-line { align-self: center; background: #e6ebee; border-radius: 20px; padding: 4px 11px; color: #526472; font-size: .74rem; margin-block: 7px; }
+/* מפרידים בין הודעות נכנסות ליוצאות לפי הצד וצבע הבועה. */
 .message-row { display: flex; justify-content: flex-start; }
 .message-row.outgoing { justify-content: flex-end; }
 .message-bubble { min-width: 100px; max-width: min(77%, 610px); border: 1px solid #dfe7ea; border-radius: 13px 5px 13px 13px; background: white; padding: 8px 12px 6px; box-shadow: 0 2px 5px #233d4d08; }
@@ -124,11 +141,13 @@ h1, h2, p { margin: 0; }
 .message-content { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 .message-author { font-size: .8rem; color: #335f74; font-weight: 700; margin-bottom: 3px; }
 .attachment { display: inline-block; font-size: .76rem; font-weight: 700; padding: 3px 7px; margin-bottom: 5px; border-radius: 6px; color: #415766; background: #e9eff2; }
+/* הפרטים שמתחת לטקסט כוללים זמן, סטטוס מסירה וכפתור ניסיון חוזר. */
 .message-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px; color: #516672; font-size: .72rem; margin-top: 4px; }
 .checks { font-size: .9rem; letter-spacing: -.15em; padding-inline-end: 2px; font-weight: 750; }
 .checks.read { color: var(--blue); }
 .checks.pending { color: #7a5c2f; font-size: .72rem; letter-spacing: normal; }
 .retry { padding: 0 4px; border: 0; background: transparent; color: #145f7b; text-decoration: underline; }
+/* שדה התשובה וכפתור השליחה נשארים בתחתית השיחה. */
 .composer { background: white; border-top: 1px solid var(--border); padding: 12px 21px; }
 .compose-form { display: flex; align-items: flex-end; gap: 10px; max-width: 900px; margin: 0 auto; }
 .compose-form textarea { flex: 1; width: 0; resize: vertical; min-height: 44px; max-height: 145px; background: #f4f7f8; border: 1px solid var(--border); padding: 10px 12px; line-height: 1.45; }
@@ -136,8 +155,10 @@ h1, h2, p { margin: 0; }
 .send { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; }
 .compose-hint, .composer .error { max-width: 900px; margin: 0 auto 6px; font-size: .8rem; }
 .compose-hint { color: #785d2b; }
+/* הודעה זמנית צפה מעל המסך בלי להזיז את שאר הרכיבים. */
 .toast { position: fixed; z-index: 2; inset-inline-start: 16px; bottom: 16px; max-width: calc(100vw - 32px); background: #233f4e; color: white; border-radius: 9px; padding: 11px 14px; box-shadow: 0 4px 16px #26374635; }
 
+/* עיצוב חלונות החיבור וההדגמה, כולל הרקע שמאחוריהם. */
 dialog { width: min(420px, calc(100% - 28px)); max-height: calc(100% - 28px); border: 1px solid var(--border); border-radius: 16px; padding: 20px; background: white; color: var(--ink); box-shadow: 0 16px 45px #172e3e44; }
 dialog::backdrop { background: #102d3c72; }
 .dialog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
@@ -146,17 +167,20 @@ dialog::backdrop { background: #102d3c72; }
 .dialog-head p { margin-top: 5px; }
 .dialog-copy, .demo-form { margin-top: 15px; }
 .close { padding: 0; width: 34px; height: 34px; font-size: 1.45rem; line-height: 1; flex-shrink: 0; }
+/* קוד הסריקה נשאר ממורכז ומתאים את הגודל לרוחב החלון. */
 .qr-content { text-align: center; margin: 16px 0 0; }
 .qr-frame { display: grid; place-items: center; width: min(248px, 100%); margin: 0 auto 12px; padding: 7px; border: 1px solid var(--border); border-radius: var(--radius); background: white; }
 .qr-frame img { display: block; width: 100%; height: auto; }
 #demo-pair { width: 100%; margin-top: 13px; }
 
+/* במסך בינוני מצמצמים את רוחב התיבה ואת הריווח בכותרת. */
 @media (max-width: 760px) {
   .desk { grid-template-columns: 270px minmax(0, 1fr); }
   .topbar { padding-inline: 13px; }
   .top-actions { gap: 6px; }
   .session { padding-inline-start: 5px; }
 }
+/* בטלפון מציגים שיחה או רשימת שיחות במסך אחד עם כפתור חזרה. */
 @media (max-width: 610px) {
   .login-layout { grid-template-columns: 1fr; max-width: 440px; }
   .login-brand { min-height: 0; padding: 24px; gap: 24px; }
@@ -180,6 +204,7 @@ dialog::backdrop { background: #102d3c72; }
   .message-bubble { max-width: 87%; }
   .composer { padding-inline: 9px; padding-block-end: max(9px, env(safe-area-inset-bottom)); }
 }
+/* במסך צר במיוחד משאירים את הסמל ומפנים מקום לכפתורים. */
 @media (max-width: 420px) {
   .topbar { padding-inline: 8px; gap: 5px; }
   .topbar .brand span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

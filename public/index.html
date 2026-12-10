@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- מגדירים את שפת העמוד ואת כיוון הקריאה עבור הדפדפן וקורא המסך. -->
 <html lang="he" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -6,10 +7,12 @@
   <meta name="theme-color" content="#f3f5f7">
   <meta name="color-scheme" content="light">
   <title>קו משותף</title>
+  <!-- קובץ העיצוב וקוד הדפדפן נטענים בנפרד משלד העמוד. -->
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
+  <!-- מסך הכניסה מוצג רק כשאין התחברות פעילה. -->
   <main id="login-view" class="login-view" hidden>
     <div class="login-layout">
       <section class="login-brand" aria-label="קו משותף">
@@ -20,6 +23,7 @@
       <section class="login-card" aria-labelledby="login-title">
         <h2 id="login-title">כניסה לצוות</h2>
         <p>השתמשו בחשבון שקיבלתם ממנהל המערכת.</p>
+        <!-- הטופס אוסף את פרטי הנציג ומציג שגיאת כניסה במקום. -->
         <form id="login-form">
           <label for="login-user">שם משתמש</label>
           <input id="login-user" name="username" autocomplete="username" dir="ltr" required maxlength="40" autocapitalize="none" spellcheck="false">
@@ -32,7 +36,9 @@
     </div>
   </main>
 
+  <!-- סביבת העבודה נחשפת אחרי כניסה מוצלחת. -->
   <main id="workspace" class="workspace" hidden>
+    <!-- סרגל עליון עם סטטוס WhatsApp, פרטי הנציג ויציאה. -->
     <header class="topbar">
       <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>קו משותף</span></div>
       <div class="top-actions">
@@ -44,6 +50,7 @@
     </header>
 
     <div class="desk">
+      <!-- רשימת השיחות כוללת חיפוש, חיווי עדכון חי וטעינת עמודים נוספים. -->
       <aside class="inbox" aria-label="רשימת שיחות">
         <div class="inbox-head">
           <div class="inbox-title"><h1>שיחות</h1><span id="live-state" class="live-state" role="status"><span class="status-dot" aria-hidden="true"></span><span id="live-label">מתחבר</span></span></div>
@@ -51,12 +58,14 @@
           <p id="history-sync" class="history-sync" role="status" hidden></p>
         </div>
         <div class="inbox-scroll">
+          <!-- קוד הדפדפן ממלא כאן את רשימת השיחות שקיבל מהשרת. -->
           <div id="chat-list" role="list"></div>
           <p id="list-empty" class="list-empty" hidden></p>
           <button id="more-chats" type="button" class="quiet more" hidden>עוד שיחות</button>
         </div>
       </aside>
 
+      <!-- לפני בחירת שיחה מציגים הוראה, ולפי הצורך כפתור לחיבור. -->
       <section id="empty-view" class="empty-view" aria-labelledby="empty-title">
         <div class="empty-symbol" aria-hidden="true"><span class="brand-mark"></span></div>
         <h2 id="empty-title">בחרו שיחה</h2>
@@ -64,22 +73,26 @@
         <button id="empty-connect" class="primary" type="button" hidden>פתיחת מסך החיבור</button>
       </section>
 
+      <!-- שיחה פתוחה כוללת כותרת, היסטוריה ושדה תשובה. -->
       <section id="conversation" class="conversation" aria-labelledby="active-name" hidden>
         <header class="conversation-head">
           <button id="back" class="quiet back-button" type="button" aria-label="חזרה לשיחות">→</button>
           <span id="active-avatar" class="avatar" aria-hidden="true"></span>
           <div class="active-title"><h2 id="active-name"></h2><p id="active-detail"></p></div>
+          <!-- מכאן מבקשים עוד הודעות ורואים את מצב טעינת ההיסטוריה. -->
           <div class="history-actions">
             <button id="older" class="quiet older" type="button" hidden>הודעות קודמות</button>
             <p id="history-note" role="status" hidden></p>
           </div>
         </header>
+        <!-- אזור ההודעות גולל בנפרד מהכותרת ומהטופס. -->
         <div id="timeline" class="timeline" aria-label="היסטוריית הודעות" tabindex="0">
           <div class="timeline-width">
             <p id="timeline-empty" class="timeline-empty" hidden>אין הודעות בשיחה הזו.</p>
             <ol id="message-list" class="messages" aria-label="הודעות"></ol>
           </div>
         </div>
+        <!-- מציגים מגבלות שליחה או שגיאה ליד שדה ההודעה. -->
         <footer id="composer" class="composer">
           <p id="compose-hint" class="compose-hint" hidden></p>
           <p id="compose-error" class="error" role="alert" hidden></p>
@@ -90,9 +103,11 @@
         </footer>
       </section>
     </div>
+    <!-- הודעת מצב זמנית באזור העבודה. -->
     <div id="toast" class="toast" role="status" hidden></div>
   </main>
 
+  <!-- חלון החיבור מציג סטטוס וקוד QR לפי שלב החיבור. -->
   <dialog id="link-dialog" aria-labelledby="link-title">
     <div class="dialog-head"><div><h2 id="link-title">חיבור WhatsApp</h2><p id="dialog-link-label"></p></div><button class="quiet close" data-close type="button" aria-label="סגירה">×</button></div>
     <div id="qr-content" class="qr-content" hidden>
@@ -103,6 +118,7 @@
     <button id="demo-pair" class="primary" type="button" hidden>ביצוע חיבור מדומה</button>
   </dialog>
 
+  <!-- טופס ההדגמה מדמה הודעה נכנסת או שליחה מהטלפון. -->
   <dialog id="demo-dialog" aria-labelledby="demo-title">
     <div class="dialog-head"><div><h2 id="demo-title">הודעת בדיקה</h2><p>ההודעה תופיע בשיחה עם נועה לוי.</p></div><button class="quiet close" data-close type="button" aria-label="סגירה">×</button></div>
     <form id="demo-form" class="demo-form">

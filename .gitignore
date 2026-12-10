@@ -1,14 +1,18 @@
+# סביבות Python ומטמון שנוצרים במחשב המקומי.
 .venv/
 venv/
 __pycache__/
 *.py[cod]
+# קובצי הגדרות מקומיים עשויים להכיל סודות. רק התבנית נשמרת ב־Git.
 .env
 .env.*
 !.env.example
+# תוצרי הרצה, הקלטות ונתוני PostgreSQL.
 *.log
 *.mp4
 *.webm
 *.pgdata
+# נתוני קישור מקומיים וקובצי SQLite שנוצרים לידם.
 baileys_auth_info/
 auth_info/
 session/
