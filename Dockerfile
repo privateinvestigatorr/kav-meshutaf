@@ -1,19 +1,14 @@
-FROM node:24-bookworm-slim AS build
+FROM python:3.13-slim-bookworm
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
-COPY tsconfig.json ./
-COPY src ./src
-RUN npm run build && npm prune --omit=dev --no-audit --no-fund
-
-FROM node:24-bookworm-slim
-WORKDIR /app
-ENV NODE_ENV=production
-COPY --from=build --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/dist ./dist
-COPY --chown=node:node package.json ./
-COPY --chown=node:node public ./public
-COPY --chown=node:node migrations ./migrations
-USER node
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN apt-get update && apt-get install -y --no-install-recommends libmagic1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home inbox \
+    && install -d -o inbox -g inbox -m 700 /data
+COPY requirements.txt ./
+RUN python -m pip install --no-cache-dir -r requirements.txt
+COPY app.py accounts.py db.py inbox.py whatsapp.py schema.sql ./
+COPY public ./public
+USER inbox
 EXPOSE 3000
-CMD ["node", "dist/main.js"]
+CMD ["python", "app.py"]

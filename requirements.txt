@@ -1,0 +1,7 @@
+fastapi==0.166.0
+neonize==0.12.4
+psycopg[binary]==3.3.10
+psycopg-pool==3.3.4
+python-dotenv==1.2.4
+segno==1.6.6
+uvicorn==0.56.0

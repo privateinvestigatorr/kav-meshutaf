@@ -1,5 +1,7 @@
-node_modules/
-dist/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
 .env
 .env.*
 !.env.example
@@ -10,3 +12,5 @@ dist/
 baileys_auth_info/
 auth_info/
 session/
+*.sqlite3
+*.sqlite3-*
