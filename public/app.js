@@ -411,6 +411,7 @@ function renderChatList() {
     meta.append(element('bdi', 'chat-time', listingTime(chat.activityAt)));
     // מוסיפים מונה רק כשיש הודעות שלא נקראו. קורא המסך יקבל את המספר המלא.
     if (chat.unread) {
+      button.classList.add('unread');
       const count = element('span', 'count', chat.unread > 99 ? '99+' : String(chat.unread));
       count.setAttribute('aria-label', `${chat.unread} הודעות שלא נקראו`);
       meta.append(count);
@@ -434,6 +435,16 @@ getElementById('search').addEventListener('input', () => {
   clearTimeout(searchTimer);
   state.pages = 1;
   searchTimer = setTimeout(() => void loadChats().catch(error => toast(errorText(error))), 170);
+});
+
+// קיצור החיפוש פעיל כשהתיבה גלויה ואין חלון חיבור או הדגמה פתוח.
+document.addEventListener('keydown', event => {
+  if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.defaultPrevented || event.isComposing) return;
+  if (document.querySelector('dialog[open]')) return;
+  const search = getElementById('search');
+  if (!search.getClientRects().length) return;
+  event.preventDefault();
+  search.focus();
 });
 // טוענים עוד עמוד רק אם השרת נתן סמן להמשך.
 getElementById('more-chats').addEventListener('click', () => {
@@ -462,6 +473,7 @@ function chooseChat(chat) {
   getElementById('conversation').hidden = !id;
   getElementById('message-input').value = id ? draftFor(id).text : '';
   getElementById('message-list').replaceChildren();
+  getElementById('jump-latest').hidden = true;
   renderHistoryButton();
   text('history-note', '');
   getElementById('timeline-empty').hidden = true;
@@ -474,7 +486,12 @@ function chooseChat(chat) {
   }
 }
 
-getElementById('back').addEventListener('click', () => chooseChat(null));
+getElementById('back').addEventListener('click', () => {
+  const selected = state.active;
+  chooseChat(null);
+  const row = getElementById('chat-list').querySelector('[data-id="' + selected + '"]');
+  (row ?? getElementById('search')).focus();
+});
 
 // ממלאים את שם השיחה, הסמל וסוג השיחה.
 function renderHeader(chat) {
@@ -631,6 +648,17 @@ function atBottom() {
   return area.scrollHeight - area.scrollTop - area.clientHeight < 44;
 }
 
+function updateJumpButton() {
+  getElementById('jump-latest').hidden = !state.active || atBottom();
+}
+
+getElementById('jump-latest').addEventListener('click', () => {
+  const pane = getElementById('timeline');
+  pane.focus({ preventScroll: true });
+  pane.scrollTop = pane.scrollHeight;
+  updateJumpButton();
+});
+
 // זוכרים איפה עומדים לפני ציור מחדש כדי שלא להקפיץ את מה שהנציג קורא.
 function renderTimeline(jump, keepAnchor = false) {
   const pane = getElementById('timeline');
@@ -659,24 +687,21 @@ function renderTimeline(jump, keepAnchor = false) {
     const next = getElementById('message-list').querySelector(`[data-id="${first.dataset.id}"]`);
     if (next) pane.scrollTop += next.getBoundingClientRect().top - top - offset;
   }
+  updateJumpButton();
 }
 
-// בונים בועה אחת ומוסיפים את הפרטים המתאימים לכיוון ההודעה.
+// לכל הודעה שורת זיהוי עם שם השולח, שעת השליחה וסטטוס במידת הצורך.
 function renderMessage(message, when) {
   const row = element('li', message.outgoing ? 'message-row outgoing' : 'message-row');
   row.dataset.id = message.id;
   const bubble = element('div', 'message-bubble');
-  // בקבוצה מציגים מי שלח הודעה נכנסת. לצרופות נותנים תווית לפי סוגן.
-  if (!message.outgoing && state.activeInfo?.kind === 'group') bubble.append(element('p', 'message-author', message.sender));
-  if (message.kind !== 'text') bubble.append(element('span', 'attachment', kindLabels[message.kind] || kindLabels.other));
-  if (message.body) {
-    const content = element('p', 'message-content', message.body);
-    content.dir = 'auto';
-    bubble.append(content);
+  const meta = element('header', 'message-meta');
+  if (message.outgoing) {
+    meta.append(element('bdi', 'message-actor', message.actor || 'טלפון / מכשיר מקושר'));
+  } else {
+    const sender = state.activeInfo?.kind === 'group' ? message.sender : state.activeInfo?.name;
+    meta.append(element('bdi', 'message-author', sender || 'הודעה נכנסת'));
   }
-  // בתחתית מופיעים מועד השליחה ומקור ההודעה אם היא יוצאת.
-  const meta = element('footer', 'message-meta');
-  if (message.outgoing) meta.append(element('bdi', 'message-actor', message.actor || 'טלפון / מכשיר מקושר'));
   const time = element('time', '', hour.format(when));
   time.dateTime = message.at;
   meta.append(time);
@@ -701,6 +726,12 @@ function renderMessage(message, when) {
     }
   }
   bubble.append(meta);
+  if (message.kind !== 'text') bubble.append(element('span', 'attachment', kindLabels[message.kind] || kindLabels.other));
+  if (message.body) {
+    const content = element('p', 'message-content', message.body);
+    content.dir = 'auto';
+    bubble.append(content);
+  }
   row.append(bubble);
   return row;
 }
@@ -726,7 +757,10 @@ async function maybeRead() {
 }
 
 // גלילה או חזרה לכרטיסיית הדפדפן יכולות לחשוף הודעות שעדיין לא נקראו.
-getElementById('timeline').addEventListener('scroll', () => void maybeRead(), { passive: true });
+getElementById('timeline').addEventListener('scroll', () => {
+  updateJumpButton();
+  void maybeRead();
+}, { passive: true });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && state.user) { schedule(true, true); void maybeRead(); }
 });
