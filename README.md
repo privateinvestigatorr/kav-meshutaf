@@ -8,42 +8,44 @@
 
 ## הדגמה מקומית
 
-אפשר לבדוק את הפאנל עם שני נציגים ונתוני דוגמה באמצעות Docker Compose.
+### הפעלה מהירה ב־Windows
 
-### 1. הורידו את הפרויקט והכינו קובץ הגדרות
+צריך Git ו־Docker Desktop פועל. פתחו טרמינל בתיקייה שבה תרצו לשמור את הפרויקט.
 
 <div dir="ltr">
 
-~~~sh
+~~~powershell
 git clone https://github.com/privateinvestigatorr/kav-meshutaf.git
 cd kav-meshutaf
+.\start.cmd
 ~~~
 
 </div>
 
-העתיקו את [תבנית ההגדרות](.env.example) לקובץ בשם `.env`. ב־PowerShell השתמשו ב־`Copy-Item .env.example .env`, וב־macOS או Linux ב־`cp .env.example .env`. בקובץ הגדירו `LINK_MODE=demo` ו־`APP_ENV=development`, ובחרו סיסמה ל־`POSTGRES_PASSWORD`.
+הפקודה מכינה את הגדרות ההדגמה ומפעילה את השרת ואת PostgreSQL. בהפעלה הראשונה היא מדפיסה סיסמאות אקראיות ל־`dana` ול־`lior`. שמרו אותן כדי להתחבר שוב.
 
-### 2. הפעילו את הפאנל וצרו שני משתמשים
+### סימולציה בשני חלונות
+
+1. התחברו כ־`dana` ב־[localhost:3000](http://localhost:3000) ולחצו על **ביצוע חיבור מדומה**.
+2. פתחו את אותה כתובת בחלון פרטי והתחברו כ־`lior`. בחרו את השיחה עם **נועה לוי** בשני החלונות.
+3. בחלון של דנה פתחו **מצב הדגמה** והוסיפו הודעה נכנסת. השיבו משני החשבונות ובדקו שההודעות ושמות השולחים מופיעים בשני החלונות.
+
+לעצירת ההדגמה שהופעלה עם הסקריפט, הריצו `docker compose --env-file .env.demo down`. הנתונים נשמרים בנפח של הפרויקט.
+
+### הפעלה ישירה עם Docker Compose
+
+העתיקו את [תבנית ההגדרות](.env.example) לקובץ בשם `.env`. ב־macOS או Linux השתמשו ב־`cp .env.example .env`, וב־PowerShell ב־`Copy-Item .env.example .env`. הגדירו `LINK_MODE=demo`, `APP_ENV=development` וסיסמה ל־`POSTGRES_PASSWORD`.
 
 <div dir="ltr">
 
 ~~~sh
-docker compose -p kav-demo up -d --build
-docker compose -p kav-demo exec app python -m accounts add dana "דנה כהן" admin
-docker compose -p kav-demo exec app python -m accounts add lior "ליאור אדרי" agent
+docker compose -p kav-demo up -d --build --wait
+docker compose -p kav-demo exec app python -m accounts setup-local
 ~~~
 
 </div>
 
-השרת יוצר את הטבלאות בעלייה הראשונה. כל פקודת `accounts add` מבקשת סיסמה של 12–128 תווים.
-
-### 3. פתחו את אותה שיחה בשני חלונות
-
-1. התחברו כ־`dana` ב־[localhost:3000](http://localhost:3000) ולחצו על **ביצוע חיבור מדומה**.
-2. פתחו חלון פרטי, התחברו כ־`lior` ובחרו את השיחה עם **נועה לוי** בשני החלונות.
-3. בחלון של דנה פתחו **מצב הדגמה** והוסיפו הודעה נכנסת. השיבו משני החשבונות ובדקו שההודעות ושמות השולחים מופיעים בשני החלונות.
-
-`docker compose -p kav-demo down` עוצר את ההדגמה. נתוני ההדגמה נשמרים בנפח של הפרויקט.
+לעצירה הריצו `docker compose -p kav-demo down`.
 
 ## הרצה מקומית בלי Docker
 
@@ -65,9 +67,13 @@ python -m venv .venv
 
 ## חיבור אמיתי ל־WhatsApp
 
-1. הריצו עם `LINK_MODE=whatsapp` ועם מסד נפרד מההדגמה. ב־Compose השתמשו בשם פרויקט נפרד, למשל `-p kav-live`, בפקודות ההפעלה ויצירת המשתמשים. אם שני המצבים פועלים במקביל, הגדירו לכל אחד קובץ סביבה ופורט משלו, והתאימו את `APP_ORIGIN` לכתובת המדויקת בדפדפן.
-2. התחברו כמנהל ופתחו **חיבור WhatsApp**. בטלפון של מספר בדיקה ייעודי פתחו **מכשירים מקושרים**, בחרו **קישור מכשיר** וסרקו את ה־QR.
-3. לאחר הקישור, כל נציג נכנס לכתובת הפאנל עם חשבון צוות. בהפעלה מחדש השרת משתמש בחיבור השמור, כל עוד המכשיר מקושר ב־WhatsApp.
+ב־Windows הריצו `.\start.cmd whatsapp` ופתחו את הפאנל ב־[localhost:3001](http://localhost:3001). הפקודה מכינה מסד וקובץ הגדרות משלה.
+
+1. התחברו כ־`dana` ופתחו **חיבור WhatsApp**.
+2. בטלפון של מספר בדיקה ייעודי פתחו **מכשירים מקושרים**, בחרו **קישור מכשיר** וסרקו את ה־QR.
+3. כשהסטטוס משתנה ל־**WhatsApp מחובר**, פתחו גם חלון פרטי והתחברו כ־`lior`. אפשר לשלוח הודעת בדיקה ממספר נוסף אל המספר המקושר ולראות אותה בשני החלונות.
+
+בהפעלה מחדש השרת משתמש בחיבור השמור כל עוד המכשיר מקושר ב־WhatsApp. ב־Compose ידני הגדירו `LINK_MODE=whatsapp`, ובחרו שם פרויקט וקובץ סביבה נפרדים מההדגמה. אם שני המצבים פועלים יחד, השתמשו בפורטים שונים והתאימו לכל אחד את `APP_ORIGIN`.
 
 ## איך המערכת עובדת
 

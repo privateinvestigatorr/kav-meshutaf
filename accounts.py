@@ -106,6 +106,31 @@ async def logout(db, token):
         await conn.execute("DELETE FROM web_sessions WHERE token_hash = %s", (token_hash(token),))
 
 
+async def insert_user(conn, username, display_name, password_digest, role):
+    # שם המשתמש ייחודי. אם כבר קיים חשבון בשם הזה, משאירים אותו כפי שהוא.
+    result = await conn.execute("""
+        INSERT INTO team_users (username, display_name, password_hash, role)
+        VALUES (%s, %s, %s, %s) ON CONFLICT (username) DO NOTHING
+    """, (username, display_name, password_digest, role))
+    return bool(result.rowcount)
+
+
+async def setup_local_users():
+    # מכינים מנהלת ונציג לבדיקה מקומית. מדפיסים סיסמאות רק לחשבונות שנוצרו.
+    db = Database()
+    users = []
+    try:
+        await db.start()
+        async with db.transaction() as conn:
+            for username, name, role in (("dana", "דנה כהן", "admin"), ("lior", "ליאור אדרי", "agent")):
+                password = secrets.token_urlsafe(18)
+                if await insert_user(conn, username, name, password_hash(password), role):
+                    users.append((username, password))
+        return users
+    finally:
+        await db.close()
+
+
 async def save_user(args, password):
     # הפקודה ליצירת משתמש או להחלפת סיסמה משתמשת בחיבור משלה למסד.
     db = Database()
@@ -115,12 +140,7 @@ async def save_user(args, password):
         async with db.transaction() as conn:
             # ביצירת משתמש מכניסים חשבון חדש עם התפקיד שנבחר בפקודה.
             if args.command == "add":
-                result = await conn.execute("""
-                    INSERT INTO team_users (username, display_name, password_hash, role)
-                    VALUES (%s, %s, %s, %s) ON CONFLICT (username) DO NOTHING
-                """, (args.username, args.display_name, hashed, args.role))
-                # האילוץ במסד מונע יצירת שני משתמשים עם אותו שם כניסה.
-                if not result.rowcount:
+                if not await insert_user(conn, args.username, args.display_name, hashed, args.role):
                     raise ValueError("Username already exists")
             else:
                 # בהחלפת סיסמה מקבלים את מזהה המשתמש המעודכן.
@@ -147,7 +167,20 @@ def main():
     add.add_argument("display_name")
     add.add_argument("role", choices=["admin", "agent"])
     commands.add_parser("passwd", help="change a password").add_argument("username")
+    commands.add_parser("setup-local", help="create the two local test users")
     args = parser.parse_args()
+    if args.command == "setup-local":
+        # חשבונות ההדגמה נוצרים רק בסביבת פיתוח.
+        if os.getenv("APP_ENV") != "development":
+            parser.error("Set APP_ENV=development to create local test users")
+        users = run_async(setup_local_users())
+        if users:
+            print("Save the new test account passwords:")
+            for username, password in users:
+                print(f"{username}  {password}")
+        else:
+            print("The local test accounts already exist.")
+        return
     # שם הכניסה נשמר בצורה אחידה וביצירה בודקים גם את השם לתצוגה.
     args.username = args.username.strip().lower()
     if not USERNAME.fullmatch(args.username):
